@@ -3,7 +3,7 @@
   "references": {
     "config": {
       "path": "/Users/mrothwell/configs",
-      "description": "Use this folder/repo for cluster maintenance (gitops). Check homewiki."
+      "description": "Use this folder/repo for cluster maintenance (gitops). Check the Outline wiki (outline.local.rothwell.us, also wired as the outline MCP server)."
     }
   }
 }
