@@ -22,6 +22,8 @@ github.com/devilmonastery/infracode v0.2.70 h1:5wNXL3yon0BsvgzR6V39xyoOLekcBIV96
 github.com/devilmonastery/infracode v0.2.70/go.mod h1:qkO7f22yqLscLLC1Svp7lN0m6dPYv3m5K7wS39FveuE=
 github.com/devilmonastery/infracode v0.2.73 h1:zXwcGJA2H/7rRxlL1om58hdbF2weMUk/804rIeeEBTk=
 github.com/devilmonastery/infracode v0.2.73/go.mod h1:qkO7f22yqLscLLC1Svp7lN0m6dPYv3m5K7wS39FveuE=
+github.com/devilmonastery/infracode v0.2.75 h1:EqaSbwuswuWB6ONfRDYdG7/ps2DMwKKpGLq9IlF0DZA=
+github.com/devilmonastery/infracode v0.2.75/go.mod h1:qkO7f22yqLscLLC1Svp7lN0m6dPYv3m5K7wS39FveuE=
 gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405 h1:yhCVgyC4o1eVCa2tZl7eS0r+SDo693bJlVdllGtEeKM=
 gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405/go.mod h1:Co6ibVJAznAaIkqp8huTwlJQCZ016jof/cbN4VW5Yz0=
 gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
