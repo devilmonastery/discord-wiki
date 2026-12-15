@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/spf13/cobra"
@@ -126,10 +127,21 @@ func newRunCommand() *cobra.Command {
 
 			log.Info("shutting down bot")
 
-			// Graceful shutdown
-			if err := b.Stop(context.Background()); err != nil {
-				log.Error("error during shutdown", slog.String("error", err.Error()))
-				return err
+			// Graceful shutdown, bounded so we exit under the pod's 30s
+			// termination grace period instead of being SIGKILLed (exit 137)
+			// by a hung Discord/gRPC close.
+			shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancelShutdown()
+			stopped := make(chan error, 1)
+			go func() { stopped <- b.Stop(shutdownCtx) }()
+			select {
+			case err := <-stopped:
+				if err != nil {
+					log.Error("error during shutdown", slog.String("error", err.Error()))
+					return err
+				}
+			case <-shutdownCtx.Done():
+				log.Warn("graceful shutdown timed out after 20s; exiting without full cleanup")
 			}
 
 			log.Info("bot stopped")

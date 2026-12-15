@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"crypto/tls"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -16,7 +17,18 @@ import (
 	"google.golang.org/grpc/status"
 
 	authpb "github.com/devilmonastery/hivemind/api/generated/go/authpb"
+	"github.com/devilmonastery/hivemind/internal/pkg/metrics"
 )
+
+// unauthReason classifies an Unauthenticated gRPC result with low-cardinality
+// labels: the presented JWT is already past its 'exp' claim ("expired"), or
+// the failure has another cause ("rejected").
+func unauthReason(token string) string {
+	if exp, err := TokenExpiry(token); err == nil && !exp.After(time.Now()) {
+		return "expired"
+	}
+	return "rejected"
+}
 
 // AuthInterceptor handles automatic token refresh for gRPC calls
 type AuthInterceptor struct {
@@ -56,7 +68,9 @@ func (a *AuthInterceptor) Unary() grpc.UnaryClientInterceptor {
 
 		// If unauthenticated, try to refresh and retry
 		if status.Code(err) == codes.Unauthenticated {
-			slog.Info("token expired, attempting refresh")
+			reason := unauthReason(token)
+			metrics.AuthFailuresTotal.WithLabelValues("client", reason).Inc()
+			slog.Info("token rejected by server, attempting refresh", slog.String("reason", reason))
 			slog.Debug("old token info", slog.String("token_prefix", token[:min(30, len(token))]))
 
 			refreshErr := a.refreshToken(ctx)
@@ -77,6 +91,9 @@ func (a *AuthInterceptor) Unary() grpc.UnaryClientInterceptor {
 			retryCtx := metadata.NewOutgoingContext(context.Background(), md)
 			slog.Debug("retrying request with refreshed token")
 			err = invoker(retryCtx, method, req, reply, cc, opts...)
+			if status.Code(err) == codes.Unauthenticated {
+				metrics.AuthFailuresTotal.WithLabelValues("client", unauthReason(newToken)).Inc()
+			}
 			slog.Debug("retry result", slog.Any("error", err))
 		}
 
@@ -112,8 +129,14 @@ func (a *AuthInterceptor) Stream() grpc.StreamClientInterceptor {
 func (a *AuthInterceptor) refreshToken(ctx context.Context) error {
 	// Get token ID for refresh
 	tokenID, err := a.tokenManager.GetTokenID()
-	if err != nil || tokenID == "" {
+	if err != nil {
 		return err
+	}
+	if tokenID == "" {
+		// Managers without token IDs (e.g. StaticTokenManager) cannot refresh;
+		// this must be an error so callers surface it instead of silently
+		// retrying the same dead credential.
+		return fmt.Errorf("token manager does not support refresh (empty token ID); credential must be rotated externally")
 	}
 
 	// Create connection options with proper TLS (same logic as NewClient)
