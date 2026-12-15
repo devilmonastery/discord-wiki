@@ -390,4 +390,37 @@ var (
 			Help: "Number of active API tokens",
 		},
 	)
+
+	// SyncLastSuccess records when each guild's member sync last fully succeeded.
+	// Freshness (time() - value) is the only reliable signal that the bot is
+	// still writing data; process liveness and Discord connectivity can all be
+	// healthy while every backend write fails.
+	SyncLastSuccess = promauto.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Name: "hivemind_sync_last_success_timestamp_seconds",
+			Help: "Unix timestamp of the last successful member sync per guild",
+		},
+		[]string{"guild_id"},
+	)
+
+	// AuthFailuresTotal counts gRPC authentication failures. side distinguishes
+	// the client ("client", bot/web callers) from the validating server
+	// ("server"); reason is a low-cardinality cause such as "expired".
+	AuthFailuresTotal = promauto.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "hivemind_auth_failures_total",
+			Help: "Total gRPC authentication failures by side and reason",
+		},
+		[]string{"side", "reason"},
+	)
+
+	// TokenExpiryTimestamp exposes the 'exp' claim of long-lived configured
+	// service tokens so expiry can be alerted on, certificate-style.
+	TokenExpiryTimestamp = promauto.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Name: "hivemind_token_expiry_timestamp_seconds",
+			Help: "Expiry ('exp' claim) of a configured service token, unix seconds",
+		},
+		[]string{"token_name"},
+	)
 )

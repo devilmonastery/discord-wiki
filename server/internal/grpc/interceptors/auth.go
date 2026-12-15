@@ -14,6 +14,7 @@ import (
 	"github.com/devilmonastery/hivemind/internal/auth"
 	"github.com/devilmonastery/hivemind/internal/domain/repositories"
 	"github.com/devilmonastery/hivemind/internal/domain/services"
+	"github.com/devilmonastery/hivemind/internal/pkg/metrics"
 )
 
 // UserContextKey is the key for storing user info in context
@@ -297,8 +298,10 @@ func (i *AuthInterceptor) authenticateJWT(ctx context.Context, md metadata.MD) (
 			slog.String("error", err.Error()),
 			slog.String("token_prefix", token[:min(30, len(token))]))
 		if errors.Is(err, auth.ErrExpiredToken) {
+			metrics.AuthFailuresTotal.WithLabelValues("server", "expired").Inc()
 			return nil, status.Error(codes.Unauthenticated, "token expired")
 		}
+		metrics.AuthFailuresTotal.WithLabelValues("server", "invalid").Inc()
 		return nil, status.Error(codes.Unauthenticated, "invalid token")
 	}
 

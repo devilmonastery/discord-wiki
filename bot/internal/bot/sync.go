@@ -7,6 +7,18 @@ import (
 	"time"
 
 	discordpb "github.com/devilmonastery/hivemind/api/generated/go/discordpb"
+	"github.com/devilmonastery/hivemind/internal/pkg/metrics"
+)
+
+// guildSyncOutcome distinguishes the three ways a per-guild sync cycle can
+// end. Conflating "skipped" (check failed / lease held / not yet due) with
+// "synced" made an expired-credential outage report success_count:3.
+type guildSyncOutcome int
+
+const (
+	guildSynced guildSyncOutcome = iota
+	guildSyncSkipped
+	guildSyncFailed
 )
 
 // StartMemberSync starts a background goroutine that periodically syncs guild members
@@ -48,13 +60,17 @@ func (b *Bot) syncAllGuildMembers(ctx context.Context) {
 	skippedCount := 0
 
 	for _, guild := range guilds {
-		if err := b.syncGuildWithCoordinator(ctx, discordClient, guild.ID); err != nil {
+		outcome, err := b.syncGuildWithCoordinator(ctx, discordClient, guild.ID)
+		switch outcome {
+		case guildSynced:
+			successCount++
+		case guildSyncSkipped:
+			skippedCount++
+		case guildSyncFailed:
 			b.log.Error("failed to sync guild members",
 				slog.String("guild_id", guild.ID),
 				slog.String("error", err.Error()))
 			errorCount++
-		} else {
-			successCount++
 		}
 	}
 
@@ -65,27 +81,27 @@ func (b *Bot) syncAllGuildMembers(ctx context.Context) {
 }
 
 // syncGuildWithCoordinator syncs a guild using the coordinator for distributed locking
-func (b *Bot) syncGuildWithCoordinator(ctx context.Context, discordClient discordpb.DiscordServiceClient, guildID string) error {
+func (b *Bot) syncGuildWithCoordinator(ctx context.Context, discordClient discordpb.DiscordServiceClient, guildID string) (guildSyncOutcome, error) {
 	// Check if sync is needed (last sync > 24h ago)
 	needsSync, lastSync, err := b.syncCoordinator.NeedsSyncSince(ctx, guildID, 24*time.Hour)
 	if err != nil {
 		b.log.Warn("failed to check sync status, skipping",
 			slog.String("guild_id", guildID),
 			slog.String("error", err.Error()))
-		return nil // Don't count as error, just skip
+		return guildSyncSkipped, nil
 	}
 
 	if !needsSync {
 		b.log.Debug("guild does not need sync yet",
 			slog.String("guild_id", guildID),
 			slog.Any("last_sync", lastSync))
-		return nil
+		return guildSyncSkipped, nil
 	}
 
 	// Try to acquire lease (10 minute expiry is plenty for guild member sync)
 	acquired, currentHolder, err := b.syncCoordinator.TryAcquireLease(ctx, guildID, 10*time.Minute)
 	if err != nil {
-		return fmt.Errorf("failed to acquire lease: %w", err)
+		return guildSyncFailed, fmt.Errorf("failed to acquire lease: %w", err)
 	}
 
 	if !acquired {
@@ -93,7 +109,7 @@ func (b *Bot) syncGuildWithCoordinator(ctx context.Context, discordClient discor
 		b.log.Debug("guild sync lease held by another instance",
 			slog.String("guild_id", guildID),
 			slog.String("holder", currentHolder))
-		return nil
+		return guildSyncSkipped, nil
 	}
 
 	// Do the sync
@@ -107,7 +123,12 @@ func (b *Bot) syncGuildWithCoordinator(ctx context.Context, discordClient discor
 			slog.String("error", err.Error()))
 	}
 
-	return syncErr
+	if syncErr != nil {
+		return guildSyncFailed, syncErr
+	}
+	// Freshness signal: only a fully successful sync stamps this guild's gauge.
+	metrics.SyncLastSuccess.WithLabelValues(guildID).SetToCurrentTime()
+	return guildSynced, nil
 }
 
 // syncGuildMembers syncs all members for a specific guild (legacy method for backward compatibility)
