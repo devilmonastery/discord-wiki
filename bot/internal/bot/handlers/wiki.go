@@ -24,6 +24,31 @@ func getWebBaseURL(cfg *config.Config) string {
 	return "http://localhost:8080" // Default for development
 }
 
+// normalizeDiscordMentions replaces Discord user mentions with the member's
+// guild nickname, falling back to the Discord username when no nickname is set.
+func normalizeDiscordMentions(s *discordgo.Session, guildID, content string) string {
+	if s == nil || guildID == "" || content == "" {
+		return content
+	}
+
+	mentionPattern := regexp.MustCompile(`<@!?([0-9]+)>`)
+	return mentionPattern.ReplaceAllStringFunc(content, func(mention string) string {
+		matches := mentionPattern.FindStringSubmatch(mention)
+		if len(matches) != 2 {
+			return mention
+		}
+
+		member, err := s.GuildMember(guildID, matches[1])
+		if err != nil || member == nil || member.User == nil {
+			return mention
+		}
+		if member.Nick != "" {
+			return member.Nick
+		}
+		return member.User.Username
+	})
+}
+
 // mustBuildWikiURL builds a wiki URL and returns a fallback on error (should never happen with valid baseURL)
 func mustBuildWikiURL(baseURL, guildID, slug string) string {
 	url, err := urlutil.BuildWikiViewURL(baseURL, guildID, slug)

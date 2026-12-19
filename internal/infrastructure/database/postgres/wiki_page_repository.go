@@ -94,9 +94,10 @@ func (r *wikiPageRepository) GetByID(ctx context.Context, id string, userDiscord
 
 	// Build query with optional ACL check via guild_members JOIN
 	query := `
-		SELECT wp.id, wp.title, wp.body, wp.author_id, wp.guild_id, wp.channel_id, wp.tags, wp.created_at, wp.updated_at, wp.deleted_at,
+		SELECT wp.id, wp.title, wp.body, wp.author_id, wp.guild_id, dg.guild_name, wp.channel_id, wp.tags, wp.created_at, wp.updated_at, wp.deleted_at,
 		       udn.display_name
 		FROM wiki_pages wp
+		LEFT JOIN discord_guilds dg ON wp.guild_id = dg.guild_id
 		LEFT JOIN users u ON wp.author_id = u.id
 		LEFT JOIN discord_users du ON u.id = du.user_id
 		LEFT JOIN user_display_names udn ON du.discord_id = udn.discord_id AND wp.guild_id = udn.guild_id
@@ -115,18 +116,18 @@ func (r *wikiPageRepository) GetByID(ctx context.Context, id string, userDiscord
 
 	page := &entities.WikiPage{}
 	var tags pq.StringArray
-	var channelID, authorDisplayName sql.NullString
+	var channelID, guildName, authorDisplayName sql.NullString
 	var deletedAt sql.NullTime
 
 	if userDiscordID != "" {
 		err = r.db.QueryRowContext(ctx, query, id, userDiscordID).Scan(
-			&page.ID, &page.Title, &page.Body, &page.AuthorID, &page.GuildID,
+			&page.ID, &page.Title, &page.Body, &page.AuthorID, &page.GuildID, &guildName,
 			&channelID, &tags, &page.CreatedAt, &page.UpdatedAt, &deletedAt,
 			&authorDisplayName,
 		)
 	} else {
 		err = r.db.QueryRowContext(ctx, query, id).Scan(
-			&page.ID, &page.Title, &page.Body, &page.AuthorID, &page.GuildID,
+			&page.ID, &page.Title, &page.Body, &page.AuthorID, &page.GuildID, &guildName,
 			&channelID, &tags, &page.CreatedAt, &page.UpdatedAt, &deletedAt,
 			&authorDisplayName,
 		)
@@ -140,6 +141,7 @@ func (r *wikiPageRepository) GetByID(ctx context.Context, id string, userDiscord
 	}
 
 	page.ChannelID = channelID.String
+	page.GuildName = guildName.String
 	page.AuthorDisplayName = authorDisplayName.String
 	page.Tags = tags
 	page.Slug = slug.Make(page.Title)

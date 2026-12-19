@@ -115,7 +115,7 @@ func Load(configPath string) (*WebServerConfig, error) {
 		fmt.Printf("[CONFIG] No web config file found, using defaults\n")
 	}
 
-	// Environment variables take precedence (internal best practice)
+	// Environment variables take precedence (best practice)
 	if grpcAddr := os.Getenv("GRPC_ADDRESS"); grpcAddr != "" {
 		config.GRPC.Address = grpcAddr
 		fmt.Printf("[CONFIG] Using GRPC address from environment: %s\n", grpcAddr)
