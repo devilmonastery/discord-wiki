@@ -14,6 +14,7 @@ import (
 	"github.com/devilmonastery/hivemind/internal/domain/entities"
 	"github.com/devilmonastery/hivemind/internal/domain/repositories"
 	"github.com/devilmonastery/hivemind/internal/domain/services"
+	"github.com/devilmonastery/hivemind/internal/pkg/textutil"
 	"github.com/devilmonastery/hivemind/internal/pkg/urlutil"
 	"github.com/devilmonastery/hivemind/server/internal/grpc/interceptors"
 )
@@ -35,6 +36,86 @@ func NewWikiHandler(wikiService *services.WikiService, discordService *services.
 		guildMemberRepo: guildMemberRepo,
 		discordUserRepo: discordUserRepo,
 		log:             logger.With(slog.String("handler", "wiki")),
+	}
+}
+
+// resolveUserMentions replaces Discord mention tokens with users' current guild-local
+// display names. It updates display fields only; stored content remains unchanged.
+// Unknown mentions are left in place.
+func (h *wikiHandler) resolveUserMentions(ctx context.Context, guildID string, contents ...*string) {
+	if h.guildMemberRepo == nil || guildID == "" || len(contents) == 0 {
+		return
+	}
+
+	var combined strings.Builder
+	for _, content := range contents {
+		if content != nil {
+			combined.WriteString(*content)
+			combined.WriteByte('\n')
+		}
+	}
+
+	mentionIDs := textutil.ExtractUserMentionIDs(combined.String())
+	if len(mentionIDs) == 0 {
+		return
+	}
+
+	displayNames, err := h.guildMemberRepo.GetDisplayNames(ctx, guildID, mentionIDs)
+	if err != nil {
+		h.log.Debug("could not resolve Discord user mentions",
+			slog.String("guild_id", guildID),
+			slog.String("error", err.Error()))
+		return
+	}
+
+	for _, content := range contents {
+		if content != nil {
+			*content = textutil.ReplaceUserMentions(*content, displayNames)
+		}
+	}
+}
+
+func (h *wikiHandler) applyWikiPageDisplayBodies(ctx context.Context, pages []*wikipb.WikiPage) {
+	targetsByGuild := make(map[string][]*string)
+	for _, page := range pages {
+		if page == nil {
+			continue
+		}
+
+		// Body is the editable source value and intentionally keeps Discord mention IDs.
+		// DisplayBody is the current guild-local rendering of those IDs.
+		page.DisplayBody = page.Body
+		if page.GuildId == "" || len(textutil.ExtractUserMentionIDs(page.Body)) == 0 {
+			continue
+		}
+
+		targetsByGuild[page.GuildId] = append(targetsByGuild[page.GuildId], &page.DisplayBody)
+	}
+
+	for guildID, targets := range targetsByGuild {
+		h.resolveUserMentions(ctx, guildID, targets...)
+	}
+}
+
+func (h *wikiHandler) applyWikiReferenceDisplayContent(ctx context.Context, refs []*wikipb.WikiMessageReference) {
+	targetsByGuild := make(map[string][]*string)
+	for _, ref := range refs {
+		if ref == nil {
+			continue
+		}
+
+		// Content is the captured message value and intentionally keeps Discord mention IDs.
+		// DisplayContent is the current guild-local rendering of those IDs.
+		ref.DisplayContent = ref.Content
+		if ref.GuildId == "" || len(textutil.ExtractUserMentionIDs(ref.Content)) == 0 {
+			continue
+		}
+
+		targetsByGuild[ref.GuildId] = append(targetsByGuild[ref.GuildId], &ref.DisplayContent)
+	}
+
+	for guildID, targets := range targetsByGuild {
+		h.resolveUserMentions(ctx, guildID, targets...)
 	}
 }
 
@@ -61,7 +142,7 @@ func (h *wikiHandler) CreateWikiPage(ctx context.Context, req *wikipb.CreateWiki
 		return nil, err
 	}
 
-	return toProtoWikiPage(created), nil
+	return h.toProtoWikiPageWithDisplay(ctx, created), nil
 }
 
 func (h *wikiHandler) GetWikiPage(ctx context.Context, req *wikipb.GetWikiPageRequest) (*wikipb.WikiPage, error) {
@@ -77,7 +158,7 @@ func (h *wikiHandler) GetWikiPage(ctx context.Context, req *wikipb.GetWikiPageRe
 		return nil, err
 	}
 
-	return toProtoWikiPage(page), nil
+	return h.toProtoWikiPageWithDisplay(ctx, page), nil
 }
 
 func (h *wikiHandler) GetWikiPageByTitle(ctx context.Context, req *wikipb.GetWikiPageByTitleRequest) (*wikipb.WikiPage, error) {
@@ -96,7 +177,7 @@ func (h *wikiHandler) GetWikiPageByTitle(ctx context.Context, req *wikipb.GetWik
 		return nil, status.Error(codes.NotFound, "wiki page not found")
 	}
 
-	return toProtoWikiPage(page), nil
+	return h.toProtoWikiPageWithDisplay(ctx, page), nil
 }
 
 func (h *wikiHandler) SearchWikiPages(ctx context.Context, req *wikipb.SearchWikiPagesRequest) (*wikipb.SearchWikiPagesResponse, error) {
@@ -121,6 +202,7 @@ func (h *wikiHandler) SearchWikiPages(ctx context.Context, req *wikipb.SearchWik
 	for i, page := range pages {
 		protoPages[i] = toProtoWikiPage(page)
 	}
+	h.applyWikiPageDisplayBodies(ctx, protoPages)
 
 	return &wikipb.SearchWikiPagesResponse{
 		Pages: protoPages,
@@ -148,7 +230,7 @@ func (h *wikiHandler) UpdateWikiPage(ctx context.Context, req *wikipb.UpdateWiki
 		return nil, err
 	}
 
-	return toProtoWikiPage(updated), nil
+	return h.toProtoWikiPageWithDisplay(ctx, updated), nil
 }
 
 func (h *wikiHandler) UpsertWikiPage(ctx context.Context, req *wikipb.UpsertWikiPageRequest) (*wikipb.UpsertWikiPageResponse, error) {
@@ -185,7 +267,7 @@ func (h *wikiHandler) UpsertWikiPage(ctx context.Context, req *wikipb.UpsertWiki
 	}
 
 	return &wikipb.UpsertWikiPageResponse{
-		Page:    toProtoWikiPage(upserted),
+		Page:    h.toProtoWikiPageWithDisplay(ctx, upserted),
 		Created: created,
 	}, nil
 }
@@ -235,6 +317,7 @@ func (h *wikiHandler) ListWikiPages(ctx context.Context, req *wikipb.ListWikiPag
 	for i, page := range pages {
 		protoPages[i] = toProtoWikiPage(page)
 	}
+	h.applyWikiPageDisplayBodies(ctx, protoPages)
 
 	return &wikipb.ListWikiPagesResponse{
 		Pages: protoPages,
@@ -243,6 +326,10 @@ func (h *wikiHandler) ListWikiPages(ctx context.Context, req *wikipb.ListWikiPag
 }
 
 func toProtoWikiPage(page *entities.WikiPage) *wikipb.WikiPage {
+	if page == nil {
+		return nil
+	}
+
 	return &wikipb.WikiPage{
 		Id:             page.ID,
 		Title:          page.Title,
@@ -258,6 +345,12 @@ func toProtoWikiPage(page *entities.WikiPage) *wikipb.WikiPage {
 		UpdatedAt:      timestamppb.New(page.UpdatedAt),
 		Score:          page.Score,
 	}
+}
+
+func (h *wikiHandler) toProtoWikiPageWithDisplay(ctx context.Context, page *entities.WikiPage) *wikipb.WikiPage {
+	proto := toProtoWikiPage(page)
+	h.applyWikiPageDisplayBodies(ctx, []*wikipb.WikiPage{proto})
+	return proto
 }
 
 // getUserDiscordID extracts Discord ID from context for ACL filtering
@@ -335,7 +428,9 @@ func (h *wikiHandler) AddWikiMessageReference(ctx context.Context, req *wikipb.A
 		return nil, err
 	}
 
-	return toProtoWikiMessageReference(ref), nil
+	protoRef := toProtoWikiMessageReference(ref)
+	h.applyWikiReferenceDisplayContent(ctx, []*wikipb.WikiMessageReference{protoRef})
+	return protoRef, nil
 }
 
 func (h *wikiHandler) ListWikiMessageReferences(ctx context.Context, req *wikipb.ListWikiMessageReferencesRequest) (*wikipb.ListWikiMessageReferencesResponse, error) {
@@ -348,6 +443,7 @@ func (h *wikiHandler) ListWikiMessageReferences(ctx context.Context, req *wikipb
 	for i, ref := range refs {
 		protoRefs[i] = toProtoWikiMessageReference(ref)
 	}
+	h.applyWikiReferenceDisplayContent(ctx, protoRefs)
 
 	return &wikipb.ListWikiMessageReferencesResponse{
 		References: protoRefs,
@@ -409,7 +505,7 @@ func (h *wikiHandler) MergeWikiPages(ctx context.Context, req *wikipb.MergeWikiP
 		return nil, status.Error(codes.Internal, "failed to merge wiki pages")
 	}
 
-	return toProtoWikiPage(merged), nil
+	return h.toProtoWikiPageWithDisplay(ctx, merged), nil
 }
 
 func toProtoWikiMessageReference(ref *entities.WikiMessageReference) *wikipb.WikiMessageReference {

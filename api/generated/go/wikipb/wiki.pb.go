@@ -45,7 +45,9 @@ type WikiPage struct {
 	// URL-friendly slug for the page title
 	Slug string `protobuf:"bytes,14,opt,name=slug,proto3" json:"slug,omitempty"`
 	// Full-text relevance score, populated by SearchWikiPages only (0 otherwise)
-	Score         float64 `protobuf:"fixed64,15,opt,name=score,proto3" json:"score,omitempty"`
+	Score float64 `protobuf:"fixed64,15,opt,name=score,proto3" json:"score,omitempty"`
+	// Body with Discord user mentions resolved to current guild-local display names.
+	DisplayBody   string `protobuf:"bytes,16,opt,name=display_body,json=displayBody,proto3" json:"display_body,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -183,6 +185,13 @@ func (x *WikiPage) GetScore() float64 {
 		return x.Score
 	}
 	return 0
+}
+
+func (x *WikiPage) GetDisplayBody() string {
+	if x != nil {
+		return x.DisplayBody
+	}
+	return ""
 }
 
 type CreateWikiPageRequest struct {
@@ -1026,9 +1035,11 @@ type WikiMessageReference struct {
 	AddedAt       *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=added_at,json=addedAt,proto3" json:"added_at,omitempty"`
 	AddedByUserId string                 `protobuf:"bytes,13,opt,name=added_by_user_id,json=addedByUserId,proto3" json:"added_by_user_id,omitempty"`
 	// Computed Discord link
-	DiscordLink   string `protobuf:"bytes,14,opt,name=discord_link,json=discordLink,proto3" json:"discord_link,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	DiscordLink string `protobuf:"bytes,14,opt,name=discord_link,json=discordLink,proto3" json:"discord_link,omitempty"`
+	// Content with Discord user mentions resolved to current guild-local display names.
+	DisplayContent string `protobuf:"bytes,18,opt,name=display_content,json=displayContent,proto3" json:"display_content,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *WikiMessageReference) Reset() {
@@ -1176,6 +1187,13 @@ func (x *WikiMessageReference) GetAddedByUserId() string {
 func (x *WikiMessageReference) GetDiscordLink() string {
 	if x != nil {
 		return x.DiscordLink
+	}
+	return ""
+}
+
+func (x *WikiMessageReference) GetDisplayContent() string {
+	if x != nil {
+		return x.DisplayContent
 	}
 	return ""
 }
@@ -1538,7 +1556,7 @@ var File_wiki_proto protoreflect.FileDescriptor
 const file_wiki_proto_rawDesc = "" +
 	"\n" +
 	"\n" +
-	"wiki.proto\x12\rhivemind.wiki\x1a\fcommon.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe2\x03\n" +
+	"wiki.proto\x12\rhivemind.wiki\x1a\fcommon.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x85\x04\n" +
 	"\bWikiPage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -1559,7 +1577,8 @@ const file_wiki_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x12\n" +
 	"\x04slug\x18\x0e \x01(\tR\x04slug\x12\x14\n" +
-	"\x05score\x18\x0f \x01(\x01R\x05score\"\x8f\x01\n" +
+	"\x05score\x18\x0f \x01(\x01R\x05score\x12!\n" +
+	"\fdisplay_body\x18\x10 \x01(\tR\vdisplayBody\"\x8f\x01\n" +
 	"\x15CreateWikiPageRequest\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x12\n" +
 	"\x04body\x18\x02 \x01(\tR\x04body\x12\x19\n" +
@@ -1614,7 +1633,7 @@ const file_wiki_proto_rawDesc = "" +
 	"\x13WikiTitleSuggestion\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
-	"\x04slug\x18\x03 \x01(\tR\x04slug\"\xdb\x05\n" +
+	"\x04slug\x18\x03 \x01(\tR\x04slug\"\x84\x06\n" +
 	"\x14WikiMessageReference\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12 \n" +
 	"\fwiki_page_id\x18\x02 \x01(\tR\n" +
@@ -1636,7 +1655,8 @@ const file_wiki_proto_rawDesc = "" +
 	"\vattachments\x18\x0f \x03(\v2!.hivemind.wiki.AttachmentMetadataR\vattachments\x125\n" +
 	"\badded_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\aaddedAt\x12'\n" +
 	"\x10added_by_user_id\x18\r \x01(\tR\raddedByUserId\x12!\n" +
-	"\fdiscord_link\x18\x0e \x01(\tR\vdiscordLink\"\xa7\x01\n" +
+	"\fdiscord_link\x18\x0e \x01(\tR\vdiscordLink\x12'\n" +
+	"\x0fdisplay_content\x18\x12 \x01(\tR\x0edisplayContent\"\xa7\x01\n" +
 	"\x12AttachmentMetadata\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12!\n" +
 	"\fcontent_type\x18\x02 \x01(\tR\vcontentType\x12\x1a\n" +
