@@ -38,7 +38,7 @@
   <!-- Wiki Page Body -->
   <div class="border-2 border-hive-metal rounded-lg p-6 mb-6 bg-hive-surface">
     <div class="prose prose-invert prose-cyan max-w-none">
-      {{renderMarkdown .Page.Body}}
+      {{renderMarkdown (or .Page.DisplayBody .Page.Body)}}
     </div>
   </div>
 
@@ -83,8 +83,9 @@
         </div>
         
         <!-- Reference Content -->
-        {{if .Content}}
-        <div class="text-gray-300 text-sm mb-2 whitespace-pre-wrap break-words overflow-wrap-anywhere bg-gray-900 p-3 rounded">{{.Content}}</div>
+        {{$displayContent := or .DisplayContent .Content}}
+        {{if $displayContent}}
+        <div class="text-gray-300 text-sm mb-2 whitespace-pre-wrap break-words overflow-wrap-anywhere bg-gray-900 p-3 rounded">{{$displayContent}}</div>
         {{else}}
         <div class="text-gray-500 text-sm mb-2 italic">(no text content)</div>
         {{end}}

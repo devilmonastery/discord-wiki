@@ -39,10 +39,11 @@
 
           <!-- Body Preview -->
           <div class="text-gray-300 text-sm mb-2">
-            {{if gt (len .Body) 250}}
-            {{slice .Body 0 250}}...
+            {{$displayBody := or .DisplayBody .Body}}
+            {{if gt (len $displayBody) 250}}
+            {{slice $displayBody 0 250}}...
             {{else}}
-            {{.Body}}
+            {{$displayBody}}
             {{end}}
           </div>
 

@@ -73,6 +73,9 @@ message WikiPage {
 
   // Full-text relevance score, populated by SearchWikiPages only (0 otherwise)
   double score = 15;
+
+  // Body with Discord user mentions resolved to current guild-local display names.
+  string display_body = 16;
 }
 
 message CreateWikiPageRequest {
@@ -187,6 +190,9 @@ message WikiMessageReference {
 
   // Computed Discord link
   string discord_link = 14;
+
+  // Content with Discord user mentions resolved to current guild-local display names.
+  string display_content = 18;
 }
 
 // AttachmentMetadata stores Discord attachment information

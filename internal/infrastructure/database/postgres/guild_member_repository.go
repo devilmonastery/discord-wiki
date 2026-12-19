@@ -184,6 +184,58 @@ func (r *GuildMemberRepository) GetMember(ctx context.Context, guildID, discordI
 	return &member, nil
 }
 
+// GetDisplayNames resolves current guild-local display names for the supplied Discord IDs.
+func (r *GuildMemberRepository) GetDisplayNames(ctx context.Context, guildID string, discordIDs []string) (map[string]string, error) {
+	start := time.Now()
+	var err error
+	var rowCount int64
+	defer func() {
+		metrics.RecordDBOperation("guild_member", "get_display_names", time.Since(start), rowCount, err)
+	}()
+
+	names := make(map[string]string, len(discordIDs))
+	if guildID == "" || len(discordIDs) == 0 {
+		return names, nil
+	}
+
+	// user_display_names contains current guild-local members. Discord users remain
+	// available for lookup after they leave a guild, so their global identity is the
+	// fallback rather than displaying an opaque mention token.
+	query := `
+		SELECT mentioned.discord_id,
+		       COALESCE(udn.display_name, du.discord_global_name, du.discord_username) AS display_name
+		FROM unnest($2::text[]) AS mentioned(discord_id)
+		LEFT JOIN user_display_names udn ON udn.discord_id = mentioned.discord_id AND udn.guild_id = $1
+		LEFT JOIN discord_users du ON du.discord_id = mentioned.discord_id
+	`
+
+	rows, queryErr := r.db.QueryContext(ctx, query, guildID, pq.Array(discordIDs))
+	if queryErr != nil {
+		err = queryErr
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var discordID string
+		var displayName sql.NullString
+
+		scanErr := rows.Scan(&discordID, &displayName)
+		if scanErr != nil {
+			err = scanErr
+			return nil, err
+		}
+
+		if displayName.Valid && displayName.String != "" {
+			names[discordID] = displayName.String
+		}
+	}
+
+	rowCount = int64(len(names))
+	err = rows.Err()
+	return names, err
+}
+
 // ListGuildMembers retrieves all members for a guild
 func (r *GuildMemberRepository) ListGuildMembers(ctx context.Context, guildID string) ([]*entities.GuildMember, error) {
 	start := time.Now()

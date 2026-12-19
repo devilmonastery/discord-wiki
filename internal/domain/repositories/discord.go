@@ -86,6 +86,11 @@ type GuildMemberRepository interface {
 	// GetMember retrieves a guild member record
 	GetMember(ctx context.Context, guildID, discordID string) (*entities.GuildMember, error)
 
+	// GetDisplayNames resolves current display names for Discord users in a guild.
+	// Guild nickname takes precedence over global name and username; IDs without a
+	// resolvable user are omitted from the result.
+	GetDisplayNames(ctx context.Context, guildID string, discordIDs []string) (map[string]string, error)
+
 	// ListGuildMembers retrieves all members for a guild
 	ListGuildMembers(ctx context.Context, guildID string) ([]*entities.GuildMember, error)
 
