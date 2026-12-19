@@ -80,6 +80,12 @@ func Generate(gen *infragen.Generator) {
 	})
 	woodpecker.New(gen,
 		woodpecker.WithGoModuleAuth("github.com/devilmonastery/*", "github.com/devilmonastery/*", "github_module_token"),
+		woodpecker.WithBuildKitBuild("registry.local.rothwell.us", "devilmonastery/hivemind-server"),
+		woodpecker.WithBuildKitDockerfile("Dockerfile.server"),
+		woodpecker.WithAdditionalBuildKitImages(
+			woodpecker.BuildKitImage{Name: "devilmonastery/hivemind-web", Dockerfile: "Dockerfile.web"},
+			woodpecker.BuildKitImage{Name: "devilmonastery/hivemind-bot", Dockerfile: "Dockerfile.bot"},
+		),
 	)
 	tilt.DevLoop(gen,
 		tilt.In(dev),

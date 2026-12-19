@@ -15,7 +15,7 @@
       },
       "producer": "cicd.woodpecker.pipeline",
       "artifact": "cicd.woodpecker/pipeline:.woodpecker.yml",
-      "sha256": "c9057d778ab1787942b9871205ddd31e6d731bd2c54e3767e45957f474a3bc94"
+      "sha256": "466b43c8ad52e2c12afae66a5220f5311c05414e44e0ddf958d0456d179a3f73"
     },
     ".infracode/AGENTS.md": {
       "scope": {
@@ -287,7 +287,7 @@
       },
       "producer": "infracode",
       "artifact": "infracode/generated-index:.infracode/index/artifacts.jsonl",
-      "sha256": "62b540d1f7b945632cf86df47a017a0b4648a60c20d53525f0eb3909ff9d06c2"
+      "sha256": "57ee8d24fd41fa839c161a63414d6f7b642569b8897f62e6afd9ca5abb7dce93"
     },
     ".infracode/index/ownership.json": {
       "scope": {
@@ -335,7 +335,7 @@
       },
       "producer": "cicd.woodpecker.pipeline",
       "artifact": "cicd.woodpecker/pipeline:.woodpecker.yml",
-      "sha256": "c9057d778ab1787942b9871205ddd31e6d731bd2c54e3767e45957f474a3bc94"
+      "sha256": "466b43c8ad52e2c12afae66a5220f5311c05414e44e0ddf958d0456d179a3f73"
     },
     "AGENTS.md": {
       "scope": {
