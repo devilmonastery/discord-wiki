@@ -114,3 +114,30 @@ steps:
           - manual
         branch:
           - main
+  - name: buildkit-build
+    image: docker.io/moby/buildkit:v0.26.2
+    commands:
+      - buildctl --addr tcp://buildkit.local.rothwell.us:1234 build --frontend dockerfile.v0 --local context=. --local dockerfile=. --opt filename=Dockerfile.server --import-cache type=registry,ref=registry.local.rothwell.us/cache/devilmonastery/hivemind-server --export-cache type=registry,ref=registry.local.rothwell.us/cache/devilmonastery/hivemind-server,mode=max,image-manifest=true,oci-mediatypes=true --output type=image,name=registry.local.rothwell.us/devilmonastery/hivemind-server:$${CI_COMMIT_SHA},push=true
+    when:
+      - event:
+          - push
+        branch:
+          - main
+  - name: buildkit-build-hivemind-web
+    image: docker.io/moby/buildkit:v0.26.2
+    commands:
+      - buildctl --addr tcp://buildkit.local.rothwell.us:1234 build --frontend dockerfile.v0 --local context=. --local dockerfile=. --opt filename=Dockerfile.web --import-cache type=registry,ref=registry.local.rothwell.us/cache/devilmonastery/hivemind-web --export-cache type=registry,ref=registry.local.rothwell.us/cache/devilmonastery/hivemind-web,mode=max,image-manifest=true,oci-mediatypes=true --output type=image,name=registry.local.rothwell.us/devilmonastery/hivemind-web:$${CI_COMMIT_SHA},push=true
+    when:
+      - event:
+          - push
+        branch:
+          - main
+  - name: buildkit-build-hivemind-bot
+    image: docker.io/moby/buildkit:v0.26.2
+    commands:
+      - buildctl --addr tcp://buildkit.local.rothwell.us:1234 build --frontend dockerfile.v0 --local context=. --local dockerfile=. --opt filename=Dockerfile.bot --import-cache type=registry,ref=registry.local.rothwell.us/cache/devilmonastery/hivemind-bot --export-cache type=registry,ref=registry.local.rothwell.us/cache/devilmonastery/hivemind-bot,mode=max,image-manifest=true,oci-mediatypes=true --output type=image,name=registry.local.rothwell.us/devilmonastery/hivemind-bot:$${CI_COMMIT_SHA},push=true
+    when:
+      - event:
+          - push
+        branch:
+          - main
