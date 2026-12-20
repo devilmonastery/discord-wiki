@@ -83,7 +83,7 @@ spec:
       serviceAccountName: hivemind-bot
       containers:
       - name: bot
-        image: registry.local.rothwell.us/devilmonastery/hivemind-bot:2026.12.20.14.08
+        image: registry.local.rothwell.us/devilmonastery/hivemind-bot:2026.12.20.17.31
         imagePullPolicy: Always
         ports:
         - containerPort: 9100

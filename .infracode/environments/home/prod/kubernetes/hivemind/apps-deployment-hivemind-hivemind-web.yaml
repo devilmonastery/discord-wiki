@@ -20,7 +20,7 @@ spec:
     spec:
       containers:
         - name: web
-          image: registry.local.rothwell.us/devilmonastery/hivemind-web:2026.12.20.14.08
+          image: registry.local.rothwell.us/devilmonastery/hivemind-web:2026.12.20.17.31
           ports:
             - containerPort: 8080
               name: http
