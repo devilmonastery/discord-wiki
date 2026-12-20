@@ -40,6 +40,15 @@ func HandleInteraction(s *discordgo.Session, i *discordgo.InteractionCreate, cfg
 		metrics.DiscordInteractions.WithLabelValues(interactionType, customID, status).Inc()
 	}()
 
+	if refusal, refused := guildlessInteractionNotice(i); refused {
+		log.Warn("refusing interaction without a guild",
+			slog.String("interaction_type", interactionType),
+			slog.String("command", interactionCommandName(i)),
+			slog.String("user_id", interactionUserID(i)))
+		refuseGuildless(s, i, refusal, log)
+		return
+	}
+
 	switch i.Type {
 	case discordgo.InteractionApplicationCommand:
 		handleCommand(s, i, cfg, log, grpcClient, start)
@@ -249,4 +258,62 @@ func respondError(s *discordgo.Session, i *discordgo.InteractionCreate, message 
 	if err != nil {
 		log.Error("failed to send error response", slog.String("error", err.Error()))
 	}
+}
+
+// guildlessInteractionNotice reports interactions that arrive without a guild. Every
+// Hivemind feature reads or writes content belonging to one guild, and the gRPC layer
+// scopes a request by that guild id, so an interaction without one must be refused
+// rather than answered with a query that spans every guild the bot can see.
+func guildlessInteractionNotice(i *discordgo.InteractionCreate) (message string, refuse bool) {
+	if i.GuildID != "" {
+		return "", false
+	}
+	return "Hivemind works inside a server. Run this from a server channel.", true
+}
+
+// refuseGuildless tells the user their interaction cannot be handled. Autocomplete has
+// to answer in its own shape, so it gets an empty choice list instead of a message.
+func refuseGuildless(s *discordgo.Session, i *discordgo.InteractionCreate, message string, log *slog.Logger) {
+	var err error
+	switch i.Type {
+	case discordgo.InteractionApplicationCommandAutocomplete:
+		err = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+			Type: discordgo.InteractionApplicationCommandAutocompleteResult,
+			Data: &discordgo.InteractionResponseData{},
+		})
+	default:
+		err = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+			Type: discordgo.InteractionResponseChannelMessageWithSource,
+			Data: &discordgo.InteractionResponseData{
+				Content: message,
+				Flags:   discordgo.MessageFlagsEphemeral,
+			},
+		})
+	}
+	if err != nil {
+		log.Debug("could not tell the user a guild-less interaction was refused",
+			slog.String("error", err.Error()))
+	}
+}
+
+// interactionCommandName returns the slash command name for command and autocomplete
+// interactions, and "" for the kinds that carry none, so logging cannot panic.
+func interactionCommandName(i *discordgo.InteractionCreate) string {
+	switch i.Type {
+	case discordgo.InteractionApplicationCommand, discordgo.InteractionApplicationCommandAutocomplete:
+		return i.ApplicationCommandData().Name
+	default:
+		return ""
+	}
+}
+
+// interactionUserID returns the interacting user's id when the payload carries one.
+func interactionUserID(i *discordgo.InteractionCreate) string {
+	if i.Member != nil && i.Member.User != nil {
+		return i.Member.User.ID
+	}
+	if i.User != nil {
+		return i.User.ID
+	}
+	return ""
 }

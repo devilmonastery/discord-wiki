@@ -70,34 +70,6 @@ func (h *QuoteHandler) quoteToProtoWithDisplay(ctx context.Context, quote *entit
 	return proto
 }
 
-// getUserDiscordID extracts Discord ID from context for ACL filtering
-// Returns empty string for admin users (no ACL filtering)
-func (h *QuoteHandler) getUserDiscordID(ctx context.Context, userCtx *interceptors.UserContext) string {
-	h.log.Debug("getting user discord ID for ACL",
-		slog.String("user_id", userCtx.UserID),
-		slog.String("role", userCtx.Role))
-
-	// Admin bypass: empty string means no ACL filtering
-	if userCtx.Role == "admin" {
-		h.log.Debug("admin bypass - no ACL filtering")
-		return ""
-	}
-
-	// Get user's Discord ID for ACL filtering
-	discordUser, err := h.discordUserRepo.GetByUserID(ctx, userCtx.UserID)
-	if err != nil {
-		h.log.Debug("error getting discord user", slog.String("error", err.Error()))
-		return ""
-	}
-	if discordUser == nil {
-		h.log.Debug("no discord user found", slog.String("user_id", userCtx.UserID))
-		return ""
-	}
-
-	h.log.Debug("found discord ID", slog.String("discord_id", discordUser.DiscordID))
-	return discordUser.DiscordID
-}
-
 // CreateQuote creates a new quote
 func (h *QuoteHandler) CreateQuote(ctx context.Context, req *quotespb.CreateQuoteRequest) (*quotespb.Quote, error) {
 	user, err := interceptors.GetUserFromContext(ctx)
@@ -125,7 +97,14 @@ func (h *QuoteHandler) CreateQuote(ctx context.Context, req *quotespb.CreateQuot
 	}
 
 	// Fetch the quote back to populate guild_nick fields from guild_members JOIN
-	userDiscordID := h.getUserDiscordID(ctx, user)
+	scope, err := resolveReadScope(ctx, user, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	if err := scope.requireGuild("QuoteService.CreateQuote", req.GuildId); err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 	fetched, err := h.quoteService.GetQuote(ctx, created.ID, userDiscordID)
 	if err != nil {
 		h.log.Warn("Failed to fetch quote after creation, returning without guild nicks",
@@ -144,7 +123,11 @@ func (h *QuoteHandler) GetQuote(ctx context.Context, req *quotespb.GetQuoteReque
 		return nil, status.Error(codes.Unauthenticated, "user context not found")
 	}
 
-	userDiscordID := h.getUserDiscordID(ctx, userCtx)
+	scope, err := resolveReadScope(ctx, userCtx, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	quote, err := h.quoteService.GetQuote(ctx, req.Id, userDiscordID)
 	if err != nil {
@@ -164,7 +147,11 @@ func (h *QuoteHandler) DeleteQuote(ctx context.Context, req *quotespb.DeleteQuot
 		return nil, status.Error(codes.Unauthenticated, "user context not found")
 	}
 
-	userDiscordID := h.getUserDiscordID(ctx, user)
+	scope, err := resolveReadScope(ctx, user, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	// Get existing quote to verify ownership
 	existing, err := h.quoteService.GetQuote(ctx, req.Id, userDiscordID)
@@ -193,7 +180,11 @@ func (h *QuoteHandler) UpdateQuote(ctx context.Context, req *quotespb.UpdateQuot
 		return nil, status.Error(codes.Unauthenticated, "user context not found")
 	}
 
-	userDiscordID := h.getUserDiscordID(ctx, user)
+	scope, err := resolveReadScope(ctx, user, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	// Get existing quote to verify ownership
 	existing, err := h.quoteService.GetQuote(ctx, req.Id, userDiscordID)
@@ -224,7 +215,14 @@ func (h *QuoteHandler) ListQuotes(ctx context.Context, req *quotespb.ListQuotesR
 		return nil, status.Error(codes.Unauthenticated, "user context not found")
 	}
 
-	userDiscordID := h.getUserDiscordID(ctx, userCtx)
+	scope, err := resolveReadScope(ctx, userCtx, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	if err := scope.requireGuild("QuoteService.ListQuotes", req.GuildId); err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	limit := int(req.Limit)
 	if limit == 0 {
@@ -260,7 +258,14 @@ func (h *QuoteHandler) SearchQuotes(ctx context.Context, req *quotespb.SearchQuo
 		return nil, status.Error(codes.Unauthenticated, "user context not found")
 	}
 
-	userDiscordID := h.getUserDiscordID(ctx, userCtx)
+	scope, err := resolveReadScope(ctx, userCtx, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	if err := scope.requireGuild("QuoteService.SearchQuotes", req.GuildId); err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	limit := int(req.Limit)
 	if limit == 0 {

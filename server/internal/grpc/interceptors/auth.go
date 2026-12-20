@@ -31,7 +31,8 @@ const (
 
 // Special role identifiers
 const (
-	RoleBot = "bot" // Service account role for bots
+	RoleBot            = "bot"             // Service account role for bots
+	RoleServiceAccount = "service_account" // Role for non-Discord service tokens
 )
 
 // UserContext contains authenticated user information
@@ -205,7 +206,7 @@ func (i *AuthInterceptor) authenticateDiscordUser(ctx context.Context, md metada
 	}
 
 	// Verify the authenticated entity is actually a bot (has role "bot" or "service_account")
-	if botContext.Role != RoleBot && botContext.Role != "service_account" {
+	if botContext.Role != RoleBot && botContext.Role != RoleServiceAccount {
 		i.log.Warn("non-bot user attempted to use Discord context",
 			slog.String("user_id", botContext.UserID),
 			slog.String("role", botContext.Role))

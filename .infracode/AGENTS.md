@@ -73,3 +73,18 @@ When passing a Go `time.Duration` to a PostgreSQL interval parameter, convert it
 - Production runs in namespace `hivemind` (dev runs in `hivemind-<user>`). The database is a single-replica Deployment named `postgres` using the custom `registry.local.rothwell.us/postgres-gembed` image (pgvector + pggembed); it is gitops-managed (`argocd.argoproj.io/tracking-id`). Resources in that namespace without the tracking annotation are manual experiments, not prod.
 - The server connects via service `postgres`; credentials come from the `postgres-secret` Secret via envFrom.
 - Data lives on a Longhorn PVC mounted at `/var/lib/postgresql` (never a `subPath` of it).
+
+## Guild Isolation
+
+- Keep every guild-scoped read narrowed in one place. gRPC handlers call
+  `resolveReadScope` (`server/internal/grpc/handlers/scope.go`) and pass the returned
+  `memberDiscordID` to repositories, which join `guild_members` when it is set.
+- Call `scope.requireGuild("<Service>.<Method>", req.GuildId)` on RPCs that list or
+  search content. Bots and service tokens have no membership to scope them, so such a
+  request without a guild would read every guild's rows; refusing with `InvalidArgument`
+  is the intended behaviour. `daisybot` already always sends `guild_id`.
+- An empty Discord user id means "no membership join" only for `admin`. Do not add a
+  path where an unresolved identity reads unfiltered: a caller with no `discord_users`
+  row is refused with `PermissionDenied`, and a failed lookup with `Internal`.
+- The bot refuses interactions that arrive without `i.GuildID` before dispatching to any
+  handler (`bot/internal/bot/handlers/handlers.go`).
