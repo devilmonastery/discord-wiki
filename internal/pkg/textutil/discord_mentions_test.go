@@ -24,7 +24,7 @@ func TestReplaceUserMentionsUsesCurrentNamesAndPreservesUnknownReferences(t *tes
 	}
 
 	got := ReplaceUserMentions(content, names)
-	want := "Known member asks <@!456> and keeps role <@&789>"
+	want := "@Known member asks <@!456> and keeps role <@&789>"
 
 	if got != want {
 		t.Fatalf("ReplaceUserMentions() = %q, want %q", got, want)

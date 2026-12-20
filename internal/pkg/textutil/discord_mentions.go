@@ -37,8 +37,10 @@ func ExtractUserMentionIDs(content string) []string {
 	return ids
 }
 
-// ReplaceUserMentions resolves user mention tokens to their current display names.
-// Mentions with no known name are left unchanged so callers never lose information.
+// ReplaceUserMentions resolves user mention tokens to an "@" prefix followed by
+// the user's current display name, matching how clients show mentions in plain
+// text. Mentions with no known name are left unchanged so callers never lose
+// information.
 func ReplaceUserMentions(content string, names map[string]string) string {
 	if content == "" || len(names) == 0 {
 		return content
@@ -55,7 +57,7 @@ func ReplaceUserMentions(content string, names map[string]string) string {
 			if name == "" {
 				return mention
 			}
-			return name
+			return "@" + name
 		})
 	})
 }

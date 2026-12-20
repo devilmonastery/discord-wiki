@@ -38,7 +38,7 @@ func TestWikiPageDisplayBodyResolvesCurrentNamesWithoutChangingSource(t *testing
 	if got := pages[0].Body; got != source {
 		t.Fatalf("stored wiki page body = %q, want unchanged source content %q", got, source)
 	}
-	want := "Discussed with Current Name and unknown <@999999999999999999>"
+	want := "Discussed with @Current Name and unknown <@999999999999999999>"
 	if got := pages[0].DisplayBody; got != want {
 		t.Fatalf("resolved wiki page display body = %q, want %q", got, want)
 	}
@@ -71,7 +71,7 @@ func TestWikiReferenceDisplayContentResolvesCurrentNamesWithoutChangingSource(t 
 	if got := refs[0].Content; got != source {
 		t.Fatalf("stored reference content = %q, want unchanged source content %q", got, source)
 	}
-	const want = "Reminder for Current Name"
+	const want = "Reminder for @Current Name"
 	if got := refs[0].DisplayContent; got != want {
 		t.Fatalf("resolved reference display content = %q, want %q", got, want)
 	}
