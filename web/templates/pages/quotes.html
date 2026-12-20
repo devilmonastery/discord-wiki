@@ -24,13 +24,13 @@
         <div class="flex-1">
           <!-- Quote Text -->
           <div class="text-lg text-gray-200 mb-3 italic">
-            {{.Body}}
+            {{plainText (or .DisplayBody .Body)}}
           </div>
           
           <!-- Metadata -->
           <div class="flex flex-wrap items-center gap-3 text-sm text-gray-400">
             {{if or .SourceMsgAuthorGuildNick .SourceMsgAuthorUsername}}
-            <span class="text-cyan-400 font-medium">— {{if .SourceMsgAuthorGuildNick}}{{.SourceMsgAuthorGuildNick}}{{else}}{{.SourceMsgAuthorUsername}}{{end}}</span>
+            <span class="text-cyan-400 font-medium">— {{if .SourceMsgAuthorUsername}}{{.SourceMsgAuthorUsername}}{{else}}{{.SourceMsgAuthorGuildNick}}{{end}}</span>
             {{end}}
             
             <span>•</span>
@@ -43,7 +43,7 @@
             
             {{if or .AuthorGuildNick .AuthorUsername}}
             <span>•</span>
-            <span class="text-gray-500">added by {{if .AuthorGuildNick}}{{.AuthorGuildNick}}{{else}}{{.AuthorUsername}}{{end}}</span>
+            <span class="text-gray-500">added by {{if .AuthorUsername}}{{.AuthorUsername}}{{else}}{{.AuthorGuildNick}}{{end}}</span>
             {{end}}
           </div>
 

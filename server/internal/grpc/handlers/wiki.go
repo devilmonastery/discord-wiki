@@ -14,7 +14,6 @@ import (
 	"github.com/devilmonastery/hivemind/internal/domain/entities"
 	"github.com/devilmonastery/hivemind/internal/domain/repositories"
 	"github.com/devilmonastery/hivemind/internal/domain/services"
-	"github.com/devilmonastery/hivemind/internal/pkg/textutil"
 	"github.com/devilmonastery/hivemind/internal/pkg/urlutil"
 	"github.com/devilmonastery/hivemind/server/internal/grpc/interceptors"
 )
@@ -23,69 +22,20 @@ type wikiHandler struct {
 	wikipb.UnimplementedWikiServiceServer
 	wikiService     *services.WikiService
 	discordService  *services.DiscordService
-	guildMemberRepo repositories.GuildMemberRepository
+	mentions        *mentionResolver
 	discordUserRepo repositories.DiscordUserRepository
 	log             *slog.Logger
 }
 
 // NewWikiHandler creates a new wiki gRPC handler
 func NewWikiHandler(wikiService *services.WikiService, discordService *services.DiscordService, guildMemberRepo repositories.GuildMemberRepository, discordUserRepo repositories.DiscordUserRepository, logger *slog.Logger) wikipb.WikiServiceServer {
+	log := logger.With(slog.String("handler", "wiki"))
 	return &wikiHandler{
 		wikiService:     wikiService,
 		discordService:  discordService,
-		guildMemberRepo: guildMemberRepo,
+		mentions:        newMentionResolver(guildMemberRepo, log),
 		discordUserRepo: discordUserRepo,
-		log:             logger.With(slog.String("handler", "wiki")),
-	}
-}
-
-type mentionDisplayTarget struct {
-	guildID string
-	content string
-	plain   *string
-	html    *string
-}
-
-// applyMentionDisplays resolves each target's source content once into a plain
-// preview value and a linkified HTML value. Stored content remains unchanged,
-// and unknown mentions are left in place.
-func (h *wikiHandler) applyMentionDisplays(ctx context.Context, targets []mentionDisplayTarget) {
-	if h.guildMemberRepo == nil || len(targets) == 0 {
-		return
-	}
-
-	byGuild := make(map[string][]mentionDisplayTarget)
-	for _, target := range targets {
-		if target.plain == nil || target.html == nil || target.guildID == "" {
-			continue
-		}
-		byGuild[target.guildID] = append(byGuild[target.guildID], target)
-	}
-
-	for guildID, guildTargets := range byGuild {
-		var combined strings.Builder
-		for _, target := range guildTargets {
-			combined.WriteString(target.content)
-			combined.WriteByte('\n')
-		}
-
-		mentionIDs := textutil.ExtractUserMentionIDs(combined.String())
-		if len(mentionIDs) == 0 {
-			continue
-		}
-
-		displayNames, err := h.guildMemberRepo.GetDisplayNames(ctx, guildID, mentionIDs)
-		if err != nil {
-			h.log.Debug("could not resolve Discord user mentions",
-				slog.String("guild_id", guildID),
-				slog.String("error", err.Error()))
-			continue
-		}
-
-		for _, target := range guildTargets {
-			*target.plain = textutil.ReplaceUserMentions(target.content, displayNames)
-			*target.html = textutil.RenderUserMentions(target.content, displayNames)
-		}
+		log:             log,
 	}
 }
 
@@ -112,7 +62,7 @@ func (h *wikiHandler) applyWikiPageDisplayBodies(ctx context.Context, pages []*w
 		})
 	}
 
-	h.applyMentionDisplays(ctx, targets)
+	h.mentions.apply(ctx, targets)
 }
 
 func (h *wikiHandler) applyWikiReferenceDisplayContent(ctx context.Context, refs []*wikipb.WikiMessageReference) {
@@ -138,7 +88,7 @@ func (h *wikiHandler) applyWikiReferenceDisplayContent(ctx context.Context, refs
 		})
 	}
 
-	h.applyMentionDisplays(ctx, targets)
+	h.mentions.apply(ctx, targets)
 }
 
 func (h *wikiHandler) CreateWikiPage(ctx context.Context, req *wikipb.CreateWikiPageRequest) (*wikipb.WikiPage, error) {

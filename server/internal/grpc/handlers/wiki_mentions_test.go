@@ -22,9 +22,9 @@ func (f *fakeGuildMemberRepository) GetDisplayNames(_ context.Context, _ string,
 
 func TestWikiPageDisplayBodyResolvesCurrentNamesWithoutChangingSource(t *testing.T) {
 	handler := &wikiHandler{
-		guildMemberRepo: &fakeGuildMemberRepository{
+		mentions: newMentionResolver(&fakeGuildMemberRepository{
 			displayNames: map[string]string{"263527850311680001": "Current Name"},
-		},
+		}, slog.New(slog.NewTextHandler(io.Discard, nil))),
 		log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	source := "Discussed with <@263527850311680001> and unknown <@999999999999999999>"
@@ -55,9 +55,9 @@ func TestWikiPageDisplayBodyResolvesCurrentNamesWithoutChangingSource(t *testing
 
 func TestWikiReferenceDisplayContentResolvesCurrentNamesWithoutChangingSource(t *testing.T) {
 	handler := &wikiHandler{
-		guildMemberRepo: &fakeGuildMemberRepository{
+		mentions: newMentionResolver(&fakeGuildMemberRepository{
 			displayNames: map[string]string{"263527850311680001": "Current Name"},
-		},
+		}, slog.New(slog.NewTextHandler(io.Discard, nil))),
 		log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	source := "Reminder for <@!263527850311680001>"

@@ -46,7 +46,7 @@ type WikiPage struct {
 	Slug string `protobuf:"bytes,14,opt,name=slug,proto3" json:"slug,omitempty"`
 	// Full-text relevance score, populated by SearchWikiPages only (0 otherwise)
 	Score float64 `protobuf:"fixed64,15,opt,name=score,proto3" json:"score,omitempty"`
-	// Body with Discord user mentions resolved to plain current guild-local display names.
+	// Body with Discord user mentions resolved to @-prefixed current guild-local display names.
 	DisplayBody string `protobuf:"bytes,16,opt,name=display_body,json=displayBody,proto3" json:"display_body,omitempty"`
 	// Body for HTML rendering, with user mentions linked to their Discord profiles.
 	DisplayHtml   string `protobuf:"bytes,17,opt,name=display_html,json=displayHtml,proto3" json:"display_html,omitempty"`
@@ -1045,7 +1045,7 @@ type WikiMessageReference struct {
 	AddedByUserId string                 `protobuf:"bytes,13,opt,name=added_by_user_id,json=addedByUserId,proto3" json:"added_by_user_id,omitempty"`
 	// Computed Discord link
 	DiscordLink string `protobuf:"bytes,14,opt,name=discord_link,json=discordLink,proto3" json:"discord_link,omitempty"`
-	// Captured message content with mentions resolved to plain current guild-local display names.
+	// Captured message content with mentions resolved to @-prefixed current guild-local display names.
 	DisplayContent string `protobuf:"bytes,18,opt,name=display_content,json=displayContent,proto3" json:"display_content,omitempty"`
 	// Captured message content for HTML rendering, with mentions linked to their Discord profiles.
 	DisplayContentHtml string `protobuf:"bytes,19,opt,name=display_content_html,json=displayContentHtml,proto3" json:"display_content_html,omitempty"`

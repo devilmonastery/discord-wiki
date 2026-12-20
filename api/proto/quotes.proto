@@ -39,8 +39,10 @@ message Quote {
   // Ownership
   string author_id = 3; // Who saved the quote (internal user ID)
   string author_discord_id = 15; // Discord ID of who saved the quote
+  // Current display name of who saved the quote (from guild membership).
   string author_username = 4;
-  string author_guild_nick = 17; // Guild nickname of who saved the quote (current)
+  // Legacy guild nickname of who saved the quote; author_username carries the resolved name.
+  string author_guild_nick = 17;
   string author_guild_avatar_hash = 19; // Guild-specific avatar
   string author_user_avatar_hash = 20; // Global user avatar
   string guild_id = 5;
@@ -51,8 +53,10 @@ message Quote {
   string source_channel_id = 8;
   string source_channel_name = 9;
   string source_msg_author_discord_id = 10; // Who said it
-  string source_msg_author_username = 11; // Username at time of quote
-  string source_msg_author_guild_nick = 18; // Guild nickname of who said it (current)
+  // Current display name of who said it (from guild membership).
+  string source_msg_author_username = 11;
+  // Legacy guild nickname of who said it; source_msg_author_username carries the resolved name.
+  string source_msg_author_guild_nick = 18;
   string source_msg_author_guild_avatar_hash = 21; // Guild-specific avatar of who said it
   string source_msg_author_user_avatar_hash = 22; // Global user avatar of who said it
   repeated string mentioned_user_ids = 12; // Discord user IDs mentioned
@@ -66,6 +70,12 @@ message Quote {
 
   // Relevance score (cosine similarity, 0-1), populated by SearchQuotes only.
   double score = 23;
+
+  // Body with Discord user mentions resolved to @-prefixed current guild-local display names.
+  string display_body = 24;
+
+  // Body for HTML rendering, with user mentions linked to their Discord profiles.
+  string display_body_html = 25;
 }
 
 message CreateQuoteRequest {

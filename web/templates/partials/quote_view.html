@@ -27,7 +27,7 @@
       
       <div class="flex-1">
         <div class="text-xl text-gray-200 italic prose prose-invert prose-cyan max-w-none">
-          {{renderMarkdown .Quote.Body}}
+          {{renderMessage (or .Quote.DisplayBodyHtml .Quote.Body)}}
         </div>
       </div>
     </div>
@@ -36,7 +36,7 @@
     <div class="flex items-center justify-end gap-4 mt-6 pt-6 border-t border-hive-metal">
       {{if or .Quote.SourceMsgAuthorGuildNick .Quote.SourceMsgAuthorUsername}}
       <div class="text-right">
-        <div class="text-cyan-400 font-semibold text-lg">— {{if .Quote.SourceMsgAuthorGuildNick}}{{.Quote.SourceMsgAuthorGuildNick}}{{else}}{{.Quote.SourceMsgAuthorUsername}}{{end}}</div>
+        <div class="text-cyan-400 font-semibold text-lg">— {{if .Quote.SourceMsgAuthorUsername}}{{.Quote.SourceMsgAuthorUsername}}{{else}}{{.Quote.SourceMsgAuthorGuildNick}}{{end}}</div>
         <div class="text-gray-500 text-sm">
           {{formatDate .Quote.SourceMsgTimestamp}}
           {{if .Quote.GuildName}}
@@ -53,7 +53,7 @@
   <div class="mt-4 flex flex-wrap items-center justify-between gap-4">
     <div class="flex items-center gap-4 text-sm text-gray-400">
       {{if or .Quote.AuthorGuildNick .Quote.AuthorUsername}}
-      <span class="text-gray-500">added by {{if .Quote.AuthorGuildNick}}{{.Quote.AuthorGuildNick}}{{else}}{{.Quote.AuthorUsername}}{{end}}</span>
+      <span class="text-gray-500">added by {{if .Quote.AuthorUsername}}{{.Quote.AuthorUsername}}{{else}}{{.Quote.AuthorGuildNick}}{{end}}</span>
       {{end}}
       
       {{if and .Quote.SourceMsgId .Quote.SourceChannelId .Quote.GuildId}}

@@ -280,7 +280,7 @@ func runServer(configPath string, forceVersion int, metricsPortFlag int) error {
 	discordHandler := handlers.NewDiscordHandler(discordService)
 	wikiHandler := handlers.NewWikiHandler(wikiService, discordService, guildMemberRepo, discordUserRepo, logger)
 	noteHandler := handlers.NewNoteHandler(noteService, discordUserRepo)
-	quoteHandler := handlers.NewQuoteHandler(quoteService, discordUserRepo)
+	quoteHandler := handlers.NewQuoteHandler(quoteService, discordUserRepo, guildMemberRepo)
 
 	// Create gRPC server with interceptors and keepalive
 	grpcServer := grpc.NewServer(

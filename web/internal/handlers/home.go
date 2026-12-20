@@ -159,12 +159,10 @@ func (h *Handler) fetchRecentActivity(ctx context.Context, r *http.Request, w ht
 				quoteTitle = quote.SourceMsgAuthorUsername + " said..."
 			}
 			activity = append(activity, ActivityItem{
-				Type:  "quote",
-				ID:    quote.Id,
-				Title: quoteTitle,
-				// Quotes have no server-resolved text yet, so the stored body is
-				// flattened as-is.
-				Preview:     previewFrom("", quote.Body),
+				Type:        "quote",
+				ID:          quote.Id,
+				Title:       quoteTitle,
+				Preview:     previewFrom(quote.DisplayBody, quote.Body),
 				GuildID:     quote.GuildId,
 				GuildName:   quote.GuildName,
 				ChannelName: quote.SourceChannelName,

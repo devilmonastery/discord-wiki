@@ -22,16 +22,52 @@ type QuoteHandler struct {
 	quotespb.UnimplementedQuoteServiceServer
 	quoteService    *services.QuoteService
 	discordUserRepo repositories.DiscordUserRepository
+	mentions        *mentionResolver
 	log             *slog.Logger
 }
 
 // NewQuoteHandler creates a new quote handler
-func NewQuoteHandler(quoteService *services.QuoteService, discordUserRepo repositories.DiscordUserRepository) *QuoteHandler {
+func NewQuoteHandler(quoteService *services.QuoteService, discordUserRepo repositories.DiscordUserRepository, guildMemberRepo repositories.GuildMemberRepository) *QuoteHandler {
+	log := slog.Default().With(slog.String("handler", "quote"))
 	return &QuoteHandler{
 		quoteService:    quoteService,
 		discordUserRepo: discordUserRepo,
-		log:             slog.Default().With(slog.String("handler", "quote")),
+		mentions:        newMentionResolver(guildMemberRepo, log),
+		log:             log,
 	}
+}
+
+// applyQuoteDisplayBodies derives the display values for each quote's body. The
+// stored body keeps Discord mention IDs; display values are rebuilt on every read.
+func (h *QuoteHandler) applyQuoteDisplayBodies(ctx context.Context, quotes []*quotespb.Quote) {
+	targets := make([]mentionDisplayTarget, 0, len(quotes))
+	for _, quote := range quotes {
+		if quote == nil {
+			continue
+		}
+
+		quote.DisplayBody = quote.Body
+		quote.DisplayBodyHtml = quote.Body
+		if quote.GuildId == "" {
+			continue
+		}
+
+		targets = append(targets, mentionDisplayTarget{
+			guildID: quote.GuildId,
+			content: quote.Body,
+			plain:   &quote.DisplayBody,
+			html:    &quote.DisplayBodyHtml,
+		})
+	}
+
+	h.mentions.apply(ctx, targets)
+}
+
+// quoteToProtoWithDisplay converts a quote and resolves its mention display values.
+func (h *QuoteHandler) quoteToProtoWithDisplay(ctx context.Context, quote *entities.Quote) *quotespb.Quote {
+	proto := quoteToProto(quote)
+	h.applyQuoteDisplayBodies(ctx, []*quotespb.Quote{proto})
+	return proto
 }
 
 // getUserDiscordID extracts Discord ID from context for ACL filtering
@@ -95,10 +131,10 @@ func (h *QuoteHandler) CreateQuote(ctx context.Context, req *quotespb.CreateQuot
 		h.log.Warn("Failed to fetch quote after creation, returning without guild nicks",
 			slog.String("quote_id", created.ID),
 			slog.String("error", err.Error()))
-		return quoteToProto(created), nil
+		return h.quoteToProtoWithDisplay(ctx, created), nil
 	}
 
-	return quoteToProto(fetched), nil
+	return h.quoteToProtoWithDisplay(ctx, fetched), nil
 }
 
 // GetQuote retrieves a quote by ID
@@ -118,7 +154,7 @@ func (h *QuoteHandler) GetQuote(ctx context.Context, req *quotespb.GetQuoteReque
 		return nil, status.Errorf(codes.Internal, "failed to get quote: %v", err)
 	}
 
-	return quoteToProto(quote), nil
+	return h.quoteToProtoWithDisplay(ctx, quote), nil
 }
 
 // DeleteQuote deletes a quote
@@ -178,7 +214,7 @@ func (h *QuoteHandler) UpdateQuote(ctx context.Context, req *quotespb.UpdateQuot
 		return nil, status.Errorf(codes.Internal, "failed to update quote: %v", err)
 	}
 
-	return quoteToProto(updated), nil
+	return h.quoteToProtoWithDisplay(ctx, updated), nil
 }
 
 // ListQuotes lists quotes in a guild
@@ -209,6 +245,7 @@ func (h *QuoteHandler) ListQuotes(ctx context.Context, req *quotespb.ListQuotesR
 	for i, quote := range quotes {
 		protoQuotes[i] = quoteToProto(quote)
 	}
+	h.applyQuoteDisplayBodies(ctx, protoQuotes)
 
 	return &quotespb.ListQuotesResponse{
 		Quotes: protoQuotes,
@@ -239,6 +276,7 @@ func (h *QuoteHandler) SearchQuotes(ctx context.Context, req *quotespb.SearchQuo
 	for i, quote := range quotes {
 		protoQuotes[i] = quoteToProto(quote)
 	}
+	h.applyQuoteDisplayBodies(ctx, protoQuotes)
 
 	return &quotespb.SearchQuotesResponse{
 		Quotes: protoQuotes,
@@ -264,7 +302,7 @@ func (h *QuoteHandler) GetRandomQuote(ctx context.Context, req *quotespb.GetRand
 		return nil, status.Error(codes.NotFound, "no quotes found")
 	}
 
-	return quoteToProto(quote), nil
+	return h.quoteToProtoWithDisplay(ctx, quote), nil
 }
 
 // quoteToProto converts a domain quote to protobuf

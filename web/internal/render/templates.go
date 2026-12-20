@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/devilmonastery/hivemind/internal/pkg/textutil"
 	"github.com/devilmonastery/hivemind/internal/pkg/urlutil"
 )
 
@@ -92,6 +93,8 @@ func LoadTemplates(path string) (*TemplateSet, error) {
 	funcMap := template.FuncMap{
 		"renderMarkdown": Markdown,
 		"renderMessage":  RenderMessage,
+		"plainText":      textutil.PlainText,
+		"preview":        textutil.PlainTextPreview,
 		"formatDate": func(t interface{}) string {
 			// Handle protobuf Timestamp
 			if ts, ok := t.(interface{ AsTime() time.Time }); ok {
