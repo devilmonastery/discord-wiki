@@ -68,6 +68,12 @@ Do not use `docker exec hivemind-postgres`; that container does not exist in the
 
 When passing a Go `time.Duration` to a PostgreSQL interval parameter, convert it to seconds first. Passing the nanosecond value directly causes PostgreSQL range errors.
 
+### Access Paths
+
+- Production is reached at `https://hivemind.dontberu.de` through the Traefik `IngressRoute hivemind` in namespace `hivemind`. There is no `*.local.rothwell.us` hostname for this service, so a failing lookup for one is a wrong name, not an outage.
+- Development has no ingress or route. Use the Tilt port-forwards declared in `Tiltfile`: gRPC on `localhost:4153`, web UI on `localhost:8081` (local 8081 avoids daisybot's 8080).
+- To probe a specific namespace, `kubectl -n <namespace> port-forward svc/hivemind-server <local-port>:4153` with a port other than `4153`, which Tilt already holds for the development server.
+
 ## Production Database (cluster)
 
 - Production runs in namespace `hivemind` (dev runs in `hivemind-<user>`). The database is a single-replica Deployment named `postgres` using the custom `registry.local.rothwell.us/postgres-gembed` image (pgvector + pggembed); it is gitops-managed (`argocd.argoproj.io/tracking-id`). Resources in that namespace without the tracking annotation are manual experiments, not prod.

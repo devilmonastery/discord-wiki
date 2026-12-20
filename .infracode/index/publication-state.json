@@ -23,7 +23,7 @@
       },
       "producer": "agents-guidance",
       "artifact": "agents/guidance:AGENTS.md",
-      "sha256": "a377af1196b7658eaa3ef3c606305b95560f78ffacfb1067719a4fbee977e858"
+      "sha256": "0c01b2e614f0af20e1f4c166ff13aafb71fef965cb12b8a3db65ee186ff709aa"
     },
     ".infracode/Makefile.infracode": {
       "scope": {
@@ -287,7 +287,7 @@
       },
       "producer": "infracode",
       "artifact": "infracode/generated-index:.infracode/index/artifacts.jsonl",
-      "sha256": "ea04e7f7b513fb03f9a93b77370f8575bee81e1c0c9706e69b04d5e5e16db3c3"
+      "sha256": "eef2c9ecb70e2433b167ef9ba37448c0ad2f44e829ed19096d2e2080b16b6a74"
     },
     ".infracode/index/ownership.json": {
       "scope": {
@@ -343,7 +343,7 @@
       },
       "producer": "agents-guidance",
       "artifact": "agents/guidance:AGENTS.md",
-      "sha256": "a377af1196b7658eaa3ef3c606305b95560f78ffacfb1067719a4fbee977e858"
+      "sha256": "0c01b2e614f0af20e1f4c166ff13aafb71fef965cb12b8a3db65ee186ff709aa"
     },
     "Makefile.infracode": {
       "scope": {
