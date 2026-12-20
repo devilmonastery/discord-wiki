@@ -98,34 +98,6 @@ func (h *NoteHandler) noteToProtoWithDisplay(ctx context.Context, note *entities
 	return proto
 }
 
-// getUserDiscordID extracts Discord ID from context for ACL filtering
-// Returns empty string for admin users (no ACL filtering)
-func (h *NoteHandler) getUserDiscordID(ctx context.Context, userCtx *interceptors.UserContext) string {
-	h.log.Debug("getting user discord ID for ACL",
-		slog.String("user_id", userCtx.UserID),
-		slog.String("role", userCtx.Role))
-
-	// Admin bypass: empty string means no ACL filtering
-	if userCtx.Role == "admin" {
-		h.log.Debug("admin bypass - no ACL filtering")
-		return ""
-	}
-
-	// Get user's Discord ID for ACL filtering
-	discordUser, err := h.discordUserRepo.GetByUserID(ctx, userCtx.UserID)
-	if err != nil {
-		h.log.Debug("error getting discord user", slog.String("error", err.Error()))
-		return ""
-	}
-	if discordUser == nil {
-		h.log.Debug("no discord user found", slog.String("user_id", userCtx.UserID))
-		return ""
-	}
-
-	h.log.Debug("found discord ID", slog.String("discord_id", discordUser.DiscordID))
-	return discordUser.DiscordID
-}
-
 // CreateNote creates a new note
 func (h *NoteHandler) CreateNote(ctx context.Context, req *notespb.CreateNoteRequest) (*notespb.Note, error) {
 	user, err := interceptors.GetUserFromContext(ctx)
@@ -168,7 +140,11 @@ func (h *NoteHandler) GetNote(ctx context.Context, req *notespb.GetNoteRequest) 
 		return nil, status.Error(codes.Unauthenticated, "user context not found")
 	}
 
-	userDiscordID := h.getUserDiscordID(ctx, userCtx)
+	scope, err := resolveReadScope(ctx, userCtx, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	note, err := h.noteService.GetNote(ctx, req.Id, userDiscordID)
 	if err != nil {
@@ -193,7 +169,11 @@ func (h *NoteHandler) UpdateNote(ctx context.Context, req *notespb.UpdateNoteReq
 		return nil, status.Error(codes.Unauthenticated, "user context not found")
 	}
 
-	userDiscordID := h.getUserDiscordID(ctx, user)
+	scope, err := resolveReadScope(ctx, user, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	// Get existing note to verify ownership
 	existing, err := h.noteService.GetNote(ctx, req.Id, userDiscordID)
@@ -241,7 +221,11 @@ func (h *NoteHandler) DeleteNote(ctx context.Context, req *notespb.DeleteNoteReq
 		return nil, status.Error(codes.Unauthenticated, "user context not found")
 	}
 
-	userDiscordID := h.getUserDiscordID(ctx, user)
+	scope, err := resolveReadScope(ctx, user, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	// Get existing note to verify ownership
 	existing, err := h.noteService.GetNote(ctx, req.Id, userDiscordID)
@@ -270,7 +254,14 @@ func (h *NoteHandler) ListNotes(ctx context.Context, req *notespb.ListNotesReque
 		return nil, status.Error(codes.Unauthenticated, "user context not found")
 	}
 
-	userDiscordID := h.getUserDiscordID(ctx, userCtx)
+	scope, err := resolveReadScope(ctx, userCtx, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	if err := scope.requireGuild("NoteService.ListNotes", req.GuildId); err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	h.log.Debug("listing notes",
 		slog.String("user_id", userCtx.UserID),
@@ -321,7 +312,14 @@ func (h *NoteHandler) SearchNotes(ctx context.Context, req *notespb.SearchNotesR
 		return nil, status.Error(codes.Unauthenticated, "user context not found")
 	}
 
-	userDiscordID := h.getUserDiscordID(ctx, user)
+	scope, err := resolveReadScope(ctx, user, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	if err := scope.requireGuild("NoteService.SearchNotes", req.GuildId); err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	limit := int(req.Limit)
 	if limit == 0 {
@@ -371,7 +369,14 @@ func (h *NoteHandler) AddNoteMessageReference(ctx context.Context, req *notespb.
 		return nil, status.Error(codes.Unauthenticated, "user context not found")
 	}
 
-	userDiscordID := h.getUserDiscordID(ctx, user)
+	scope, err := resolveReadScope(ctx, user, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	if err := scope.requireGuild("NoteService.AddNoteMessageReference", req.GuildId); err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	// Verify note ownership
 	note, err := h.noteService.GetNote(ctx, req.NoteId, userDiscordID)
@@ -429,7 +434,11 @@ func (h *NoteHandler) ListNoteMessageReferences(ctx context.Context, req *notesp
 		return nil, status.Error(codes.Unauthenticated, "user context not found")
 	}
 
-	userDiscordID := h.getUserDiscordID(ctx, user)
+	scope, err := resolveReadScope(ctx, user, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	// Verify note ownership
 	note, err := h.noteService.GetNote(ctx, req.NoteId, userDiscordID)
@@ -467,7 +476,14 @@ func (h *NoteHandler) AutocompleteNoteTitles(ctx context.Context, req *notespb.A
 	}
 
 	// Get Discord ID for ACL filtering
-	userDiscordID := h.getUserDiscordID(ctx, user)
+	scope, err := resolveReadScope(ctx, user, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	if err := scope.requireGuild("NoteService.AutocompleteNoteTitles", req.GuildId); err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	titles, err := h.noteService.AutocompleteNoteTitles(ctx, userDiscordID, req.GuildId)
 	if err != nil {

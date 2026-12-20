@@ -98,7 +98,14 @@ func (h *wikiHandler) CreateWikiPage(ctx context.Context, req *wikipb.CreateWiki
 		return nil, err
 	}
 
-	userDiscordID := h.getUserDiscordID(ctx, userCtx)
+	scope, err := resolveReadScope(ctx, userCtx, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	if err := scope.requireGuild("WikiService.CreateWikiPage", req.GuildId); err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	page := &entities.WikiPage{
 		Title:     req.Title,
@@ -123,7 +130,11 @@ func (h *wikiHandler) GetWikiPage(ctx context.Context, req *wikipb.GetWikiPageRe
 		return nil, err
 	}
 
-	userDiscordID := h.getUserDiscordID(ctx, userCtx)
+	scope, err := resolveReadScope(ctx, userCtx, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	page, err := h.wikiService.GetWikiPage(ctx, req.Id, userDiscordID)
 	if err != nil {
@@ -139,7 +150,14 @@ func (h *wikiHandler) GetWikiPageByTitle(ctx context.Context, req *wikipb.GetWik
 		return nil, err
 	}
 
-	userDiscordID := h.getUserDiscordID(ctx, userCtx)
+	scope, err := resolveReadScope(ctx, userCtx, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	if err := scope.requireGuild("WikiService.GetWikiPageByTitle", req.GuildId); err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	page, err := h.wikiService.GetWikiPageByTitle(ctx, req.GuildId, req.Title, userDiscordID)
 	if err != nil {
@@ -158,7 +176,14 @@ func (h *wikiHandler) SearchWikiPages(ctx context.Context, req *wikipb.SearchWik
 		return nil, err
 	}
 
-	userDiscordID := h.getUserDiscordID(ctx, userCtx)
+	scope, err := resolveReadScope(ctx, userCtx, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	if err := scope.requireGuild("WikiService.SearchWikiPages", req.GuildId); err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	limit := int(req.Limit)
 	if limit <= 0 {
@@ -188,7 +213,11 @@ func (h *wikiHandler) UpdateWikiPage(ctx context.Context, req *wikipb.UpdateWiki
 		return nil, err
 	}
 
-	userDiscordID := h.getUserDiscordID(ctx, userCtx)
+	scope, err := resolveReadScope(ctx, userCtx, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	page := &entities.WikiPage{
 		ID:    req.Id,
@@ -212,7 +241,14 @@ func (h *wikiHandler) UpsertWikiPage(ctx context.Context, req *wikipb.UpsertWiki
 		return nil, err
 	}
 
-	userDiscordID := h.getUserDiscordID(ctx, userCtx)
+	scope, err := resolveReadScope(ctx, userCtx, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	if err := scope.requireGuild("WikiService.UpsertWikiPage", req.GuildId); err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	// Validate title is not empty
 	if strings.TrimSpace(req.Title) == "" {
@@ -250,7 +286,11 @@ func (h *wikiHandler) DeleteWikiPage(ctx context.Context, req *wikipb.DeleteWiki
 		return nil, err
 	}
 
-	userDiscordID := h.getUserDiscordID(ctx, userCtx)
+	scope, err := resolveReadScope(ctx, userCtx, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	if err := h.wikiService.DeleteWikiPage(ctx, req.Id, userDiscordID); err != nil {
 		return nil, err
@@ -268,7 +308,14 @@ func (h *wikiHandler) ListWikiPages(ctx context.Context, req *wikipb.ListWikiPag
 		return nil, err
 	}
 
-	userDiscordID := h.getUserDiscordID(ctx, userCtx)
+	scope, err := resolveReadScope(ctx, userCtx, h.discordUserRepo, h.log)
+	if err != nil {
+		return nil, err
+	}
+	if err := scope.requireGuild("WikiService.ListWikiPages", req.GuildId); err != nil {
+		return nil, err
+	}
+	userDiscordID := scope.memberDiscordID
 
 	limit := int(req.Limit)
 	if limit <= 0 {
@@ -323,34 +370,6 @@ func (h *wikiHandler) toProtoWikiPageWithDisplay(ctx context.Context, page *enti
 	proto := toProtoWikiPage(page)
 	h.applyWikiPageDisplayBodies(ctx, []*wikipb.WikiPage{proto})
 	return proto
-}
-
-// getUserDiscordID extracts Discord ID from context for ACL filtering
-// Returns empty string for admin users (no ACL filtering)
-func (h *wikiHandler) getUserDiscordID(ctx context.Context, userCtx *interceptors.UserContext) string {
-	h.log.Debug("getting user discord ID for ACL",
-		slog.String("user_id", userCtx.UserID),
-		slog.String("role", userCtx.Role))
-
-	// Admin bypass: empty string means no ACL filtering
-	if userCtx.Role == "admin" {
-		h.log.Debug("admin bypass - no ACL filtering")
-		return ""
-	}
-
-	// Get user's Discord ID for ACL filtering
-	discordUser, err := h.discordUserRepo.GetByUserID(ctx, userCtx.UserID)
-	if err != nil {
-		h.log.Debug("error getting discord user", slog.String("error", err.Error()))
-		return ""
-	}
-	if discordUser == nil {
-		h.log.Debug("no discord user found", slog.String("user_id", userCtx.UserID))
-		return ""
-	}
-
-	h.log.Debug("found discord ID", slog.String("discord_id", discordUser.DiscordID))
-	return discordUser.DiscordID
 }
 
 func (h *wikiHandler) AddWikiMessageReference(ctx context.Context, req *wikipb.AddWikiMessageReferenceRequest) (*wikipb.WikiMessageReference, error) {
