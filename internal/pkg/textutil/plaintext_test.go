@@ -155,3 +155,87 @@ func TestPlainTextPreviewRejectsNonPositiveLimits(t *testing.T) {
 		t.Fatalf("PlainTextPreview(limit 0) = %q, want empty", got)
 	}
 }
+
+func TestTruncateKeepsContentWithinTheLimit(t *testing.T) {
+	const content = "one two three four five six seven eight nine ten"
+
+	got := Truncate(content, 20)
+
+	if count := utf8.RuneCountInString(got); count > 20 {
+		t.Errorf("Truncate(_, 20) = %q with %d runes, want at most 20", got, count)
+	}
+	if !strings.HasSuffix(got, "...") {
+		t.Errorf("Truncate(_, 20) = %q, want it to end with an ellipsis because text was removed", got)
+	}
+	if got == content {
+		t.Errorf("Truncate(_, 20) returned the unchanged content, want a shortened preview")
+	}
+}
+
+func TestTruncateKeepsShortContentIntact(t *testing.T) {
+	const content = "short note"
+
+	if got := Truncate(content, 100); got != content {
+		t.Errorf("Truncate() = %q, want the unchanged content %q", got, content)
+	}
+}
+
+func TestTruncateNeverSplitsMultiByteCharacters(t *testing.T) {
+	// Each emoji is wider than one byte, so a byte-based cut corrupts the string.
+	const content = "👋 hello 👋 world 👋 goodbye 👋 forever"
+
+	got := Truncate(content, 14)
+
+	if !utf8.ValidString(got) {
+		t.Errorf("Truncate(_, 14) = %q is not valid UTF-8", got)
+	}
+	if strings.ContainsRune(got, utf8.RuneError) {
+		t.Errorf("Truncate(_, 14) = %q contains a replacement character", got)
+	}
+}
+
+func TestTruncatePrefersAWordBoundary(t *testing.T) {
+	got := Truncate("alpha bravo charlie delta", 12)
+
+	if got != "alpha..." {
+		t.Errorf("Truncate() = %q, want %q rather than a cut inside a word", got, "alpha...")
+	}
+}
+
+func TestTruncateKeepsMarkupForRenderers(t *testing.T) {
+	// Discord renders embed markdown itself, so truncation must not strip it.
+	const content = "**bold** heading and a [link](https://example.com/page) that is long enough to need cutting"
+
+	if got := Truncate(content, 200); got != content {
+		t.Errorf("Truncate(_, 200) = %q, want the unchanged content", got)
+	}
+
+	shortened := Truncate("**bold** heading text that goes on", 12)
+	if !strings.HasPrefix(shortened, "**bold**") {
+		t.Errorf("Truncate(_, 12) = %q, want it to keep the emphasis markers of the original text", shortened)
+	}
+}
+
+func TestTruncateRejectsNonPositiveLimits(t *testing.T) {
+	if got := Truncate("some content", 0); got != "" {
+		t.Errorf("Truncate(limit 0) = %q, want empty", got)
+	}
+}
+
+func TestCutKeepsCharactersWholeAndContentUnmarked(t *testing.T) {
+	if got := Cut("👋 héllo world", 20); got != "👋 héllo world" {
+		t.Errorf("Cut() = %q, want the unchanged content because it fits", got)
+	}
+
+	got := Cut("👋 héllo world", 4)
+	if want := "👋 hé"; got != want {
+		t.Errorf("Cut(_, 4) = %q, want %q with no ellipsis added", got, want)
+	}
+	if !utf8.ValidString(got) {
+		t.Errorf("Cut(_, 4) = %q is not valid UTF-8", got)
+	}
+
+	if got := Cut("some content", 0); got != "" {
+		t.Errorf("Cut(limit 0) = %q, want empty", got)
+	}
+}

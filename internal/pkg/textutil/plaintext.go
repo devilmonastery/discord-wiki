@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Previews are flattened text, so the rules below are intentionally
@@ -35,6 +36,9 @@ var (
 
 	// Removed from the end of a preview so it never ends on dangling punctuation.
 	previewCutset = " 	.,;:!?-"
+
+	// Marks text that was shortened to fit a limit.
+	ellipsis = "..."
 )
 
 // PlainText flattens Markdown and Discord message markup for contexts that show
@@ -90,10 +94,6 @@ func PlainText(content string) string {
 // cut never splits a multi-byte character, and it prefers the previous word
 // boundary so previews do not end in half a word.
 func PlainTextPreview(content string, maxRunes int) string {
-	if maxRunes <= 0 {
-		return ""
-	}
-
 	var flattened strings.Builder
 	for _, line := range strings.Split(PlainText(content), "\n") {
 		if words := strings.Fields(line); len(words) > 0 {
@@ -103,11 +103,58 @@ func PlainTextPreview(content string, maxRunes int) string {
 			flattened.WriteString(strings.Join(words, " "))
 		}
 	}
-	preview := flattened.String()
 
-	runes := []rune(preview)
+	return truncate(flattened.String(), maxRunes, previewCutset)
+}
+
+// Truncate shortens text so its rune count stays within maxRunes, for contexts
+// with a hard character limit such as Discord embed fields and slash-command
+// choices. It adds "..." when text was removed, never splits a multi-byte
+// character, and prefers the previous word boundary. Content is otherwise left
+// as given, unlike PlainTextPreview, because these callers send the result to a
+// renderer that still needs the original markup.
+func Truncate(content string, maxRunes int) string {
+	if maxRunes <= 0 {
+		return ""
+	}
+	if utf8.RuneCountInString(content) <= maxRunes {
+		return content
+	}
+	if maxRunes <= len(ellipsis) {
+		// No room for both text and an ellipsis; keep what fits.
+		return string([]rune(content)[:maxRunes])
+	}
+
+	return truncate(content, maxRunes-len(ellipsis), " \t")
+}
+
+// Cut returns the first maxRunes characters of content and nothing else, never
+// splitting a multi-byte character. Use Truncate when the reader should see that
+// text was removed; use Cut when the caller appends its own note.
+func Cut(content string, maxRunes int) string {
+	if maxRunes <= 0 {
+		return ""
+	}
+
+	runes := []rune(content)
 	if len(runes) <= maxRunes {
-		return preview
+		return content
+	}
+	return string(runes[:maxRunes])
+}
+
+// truncate keeps at most maxRunes runes of content visible and marks the removal
+// with an ellipsis, so the result can be up to three runes longer than maxRunes.
+// Runes listed in cutset are dropped from the end so the visible text does not
+// stop on decoration left behind by the cut.
+func truncate(content string, maxRunes int, cutset string) string {
+	if maxRunes <= 0 {
+		return ""
+	}
+
+	runes := []rune(content)
+	if len(runes) <= maxRunes {
+		return content
 	}
 
 	cut := runes[:maxRunes]
@@ -117,7 +164,7 @@ func PlainTextPreview(content string, maxRunes int) string {
 		}
 	}
 
-	return strings.TrimRight(string(cut), previewCutset) + "..."
+	return strings.TrimRight(string(cut), cutset) + ellipsis
 }
 
 // lastRuneIndex returns the index of the final rune satisfying pred, or -1.

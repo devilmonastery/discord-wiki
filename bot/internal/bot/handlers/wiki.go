@@ -13,6 +13,7 @@ import (
 	"github.com/devilmonastery/hivemind/bot/internal/bot/announcements"
 	"github.com/devilmonastery/hivemind/bot/internal/config"
 	"github.com/devilmonastery/hivemind/internal/client"
+	"github.com/devilmonastery/hivemind/internal/pkg/textutil"
 	"github.com/devilmonastery/hivemind/internal/pkg/urlutil"
 )
 
@@ -118,9 +119,7 @@ func showWikiDetailEmbed(s *discordgo.Session, page *wikipb.WikiPage, references
 
 			// Truncate content preview
 			contentPreview := ref.Content
-			if len(contentPreview) > 60 {
-				contentPreview = contentPreview[:57] + "..."
-			}
+			contentPreview = textutil.Truncate(contentPreview, 60)
 
 			refsList += fmt.Sprintf("• [%s](%s) - %s\n  _%s_\n", ref.AuthorUsername, messageLink, timestamp, contentPreview)
 		}
@@ -309,9 +308,7 @@ func handleWikiSearch(s *discordgo.Session, i *discordgo.InteractionCreate, subc
 
 		// Create short excerpt for description (max 100 chars)
 		excerpt := stripMarkdownAndNewlines(page.Body)
-		if len(excerpt) > 97 {
-			excerpt = excerpt[:97] + "..."
-		}
+		excerpt = textutil.Truncate(excerpt, 100)
 
 		// Format emoji based on tags
 		emoji := "📄"
@@ -361,12 +358,9 @@ func intPtr(i int) *int {
 	return &i
 }
 
-// truncateString truncates a string to the specified length
+// truncateString truncates a string for Discord's character limits
 func truncateString(s string, maxLen int) string {
-	if len(s) <= maxLen {
-		return s
-	}
-	return s[:maxLen-3] + "..."
+	return textutil.Truncate(s, maxLen)
 }
 
 func handleWikiGet(s *discordgo.Session, i *discordgo.InteractionCreate, subcommand *discordgo.ApplicationCommandInteractionDataOption, cfg *config.Config, log *slog.Logger, grpcClient *client.Client) {
@@ -960,9 +954,7 @@ func handleWikiActionButton(s *discordgo.Session, i *discordgo.InteractionCreate
 			}
 
 			excerpt := stripMarkdownAndNewlines(page.Body)
-			if len(excerpt) > 97 {
-				excerpt = excerpt[:97] + "..."
-			}
+			excerpt = textutil.Truncate(excerpt, 100)
 
 			emoji := "📄"
 			if len(page.Tags) > 0 {
@@ -1258,9 +1250,7 @@ func handleWikiAutocomplete(s *discordgo.Session, i *discordgo.InteractionCreate
 	for _, title := range filtered {
 		// Limit title length for display
 		displayTitle := title.Title
-		if len(displayTitle) > 100 {
-			displayTitle = displayTitle[:97] + "..."
-		}
+		displayTitle = textutil.Truncate(displayTitle, 100)
 
 		choices = append(choices, &discordgo.ApplicationCommandOptionChoice{
 			Name:  displayTitle,

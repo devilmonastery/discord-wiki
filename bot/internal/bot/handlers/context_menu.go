@@ -14,6 +14,7 @@ import (
 	"github.com/devilmonastery/hivemind/bot/internal/bot/announcements"
 	"github.com/devilmonastery/hivemind/bot/internal/config"
 	"github.com/devilmonastery/hivemind/internal/client"
+	"github.com/devilmonastery/hivemind/internal/pkg/textutil"
 )
 
 // handleContextMenuQuote handles "Save as Quote" context menu command
@@ -146,9 +147,7 @@ func handleContextMenuWiki(s *discordgo.Session, i *discordgo.InteractionCreate,
 		for _, page := range pagesResp.Pages {
 			// Truncate title if too long for display
 			displayTitle := page.Title
-			if len(displayTitle) > 100 {
-				displayTitle = displayTitle[:97] + "..."
-			}
+			displayTitle = textutil.Truncate(displayTitle, 100)
 
 			selectOptions = append(selectOptions, map[string]interface{}{
 				"label": displayTitle,
@@ -171,17 +170,13 @@ func handleContextMenuWiki(s *discordgo.Session, i *discordgo.InteractionCreate,
 		for _, opt := range selectOptions {
 			if opt["value"] != "__NEW_PAGE__" {
 				pageName := opt["label"].(string)
-				if len(pageName) > 30 {
-					pageName = pageName[:27] + "..."
-				}
+				pageName = textutil.Truncate(pageName, 30)
 				pageNames = append(pageNames, pageName)
 			}
 		}
 		if len(pageNames) > 0 {
 			existingPagesHint = "Existing: " + strings.Join(pageNames, ", ")
-			if len(existingPagesHint) > 100 {
-				existingPagesHint = existingPagesHint[:97] + "..."
-			}
+			existingPagesHint = textutil.Truncate(existingPagesHint, 100)
 		}
 	}
 
@@ -1131,9 +1126,8 @@ func handleContextMenuAddNoteForUser(s *discordgo.Session, i *discordgo.Interact
 		}
 
 		// Check if body exceeds Discord's modal limit
-		if len(defaultBody) > 4000 {
-			truncatedBody := defaultBody[:3900]
-			defaultBody = truncatedBody + "\n\n[Note truncated - please use web interface to edit full content]"
+		if cut := textutil.Cut(defaultBody, 3900); cut != defaultBody {
+			defaultBody = cut + "\n\n[Note truncated - please use web interface to edit full content]"
 		}
 	}
 
