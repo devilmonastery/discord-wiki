@@ -7,14 +7,20 @@ import (
 	"github.com/russross/blackfriday/v2"
 )
 
-// Markdown converts markdown text to safe HTML for use in templates
+var htmlSanitizer = bluemonday.UGCPolicy()
+
+// Markdown converts markdown text to safe HTML for use in templates.
 func Markdown(markdown string) template.HTML {
-	// Convert markdown to HTML
-	unsafe := blackfriday.Run([]byte(markdown))
+	return renderMarkdownWithExtensions(markdown, blackfriday.CommonExtensions)
+}
 
-	// Sanitize the HTML to prevent XSS
-	policy := bluemonday.UGCPolicy()
-	safe := policy.SanitizeBytes(unsafe)
+// RenderMessage converts Discord-style message text to safe HTML while
+// preserving the single line breaks people expect from chat messages.
+func RenderMessage(message string) template.HTML {
+	return renderMarkdownWithExtensions(message, blackfriday.CommonExtensions|blackfriday.HardLineBreak)
+}
 
-	return template.HTML(safe)
+func renderMarkdownWithExtensions(markdown string, extensions blackfriday.Extensions) template.HTML {
+	unsafe := blackfriday.Run([]byte(markdown), blackfriday.WithExtensions(extensions))
+	return template.HTML(htmlSanitizer.SanitizeBytes(unsafe))
 }

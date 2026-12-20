@@ -39,84 +39,106 @@ func NewWikiHandler(wikiService *services.WikiService, discordService *services.
 	}
 }
 
-// resolveUserMentions replaces Discord mention tokens with users' current guild-local
-// display names. It updates display fields only; stored content remains unchanged.
-// Unknown mentions are left in place.
-func (h *wikiHandler) resolveUserMentions(ctx context.Context, guildID string, contents ...*string) {
-	if h.guildMemberRepo == nil || guildID == "" || len(contents) == 0 {
+type mentionDisplayTarget struct {
+	guildID string
+	content string
+	plain   *string
+	html    *string
+}
+
+// applyMentionDisplays resolves each target's source content once into a plain
+// preview value and a linkified HTML value. Stored content remains unchanged,
+// and unknown mentions are left in place.
+func (h *wikiHandler) applyMentionDisplays(ctx context.Context, targets []mentionDisplayTarget) {
+	if h.guildMemberRepo == nil || len(targets) == 0 {
 		return
 	}
 
-	var combined strings.Builder
-	for _, content := range contents {
-		if content != nil {
-			combined.WriteString(*content)
+	byGuild := make(map[string][]mentionDisplayTarget)
+	for _, target := range targets {
+		if target.plain == nil || target.html == nil || target.guildID == "" {
+			continue
+		}
+		byGuild[target.guildID] = append(byGuild[target.guildID], target)
+	}
+
+	for guildID, guildTargets := range byGuild {
+		var combined strings.Builder
+		for _, target := range guildTargets {
+			combined.WriteString(target.content)
 			combined.WriteByte('\n')
 		}
-	}
 
-	mentionIDs := textutil.ExtractUserMentionIDs(combined.String())
-	if len(mentionIDs) == 0 {
-		return
-	}
+		mentionIDs := textutil.ExtractUserMentionIDs(combined.String())
+		if len(mentionIDs) == 0 {
+			continue
+		}
 
-	displayNames, err := h.guildMemberRepo.GetDisplayNames(ctx, guildID, mentionIDs)
-	if err != nil {
-		h.log.Debug("could not resolve Discord user mentions",
-			slog.String("guild_id", guildID),
-			slog.String("error", err.Error()))
-		return
-	}
+		displayNames, err := h.guildMemberRepo.GetDisplayNames(ctx, guildID, mentionIDs)
+		if err != nil {
+			h.log.Debug("could not resolve Discord user mentions",
+				slog.String("guild_id", guildID),
+				slog.String("error", err.Error()))
+			continue
+		}
 
-	for _, content := range contents {
-		if content != nil {
-			*content = textutil.ReplaceUserMentions(*content, displayNames)
+		for _, target := range guildTargets {
+			*target.plain = textutil.ReplaceUserMentions(target.content, displayNames)
+			*target.html = textutil.RenderUserMentions(target.content, displayNames)
 		}
 	}
 }
 
 func (h *wikiHandler) applyWikiPageDisplayBodies(ctx context.Context, pages []*wikipb.WikiPage) {
-	targetsByGuild := make(map[string][]*string)
+	targets := make([]mentionDisplayTarget, 0, len(pages))
 	for _, page := range pages {
 		if page == nil {
 			continue
 		}
 
 		// Body is the editable source value and intentionally keeps Discord mention IDs.
-		// DisplayBody is the current guild-local rendering of those IDs.
+		// The display values are derived from that source on every read.
 		page.DisplayBody = page.Body
-		if page.GuildId == "" || len(textutil.ExtractUserMentionIDs(page.Body)) == 0 {
+		page.DisplayHtml = page.Body
+		if page.GuildId == "" {
 			continue
 		}
 
-		targetsByGuild[page.GuildId] = append(targetsByGuild[page.GuildId], &page.DisplayBody)
+		targets = append(targets, mentionDisplayTarget{
+			guildID: page.GuildId,
+			content: page.Body,
+			plain:   &page.DisplayBody,
+			html:    &page.DisplayHtml,
+		})
 	}
 
-	for guildID, targets := range targetsByGuild {
-		h.resolveUserMentions(ctx, guildID, targets...)
-	}
+	h.applyMentionDisplays(ctx, targets)
 }
 
 func (h *wikiHandler) applyWikiReferenceDisplayContent(ctx context.Context, refs []*wikipb.WikiMessageReference) {
-	targetsByGuild := make(map[string][]*string)
+	targets := make([]mentionDisplayTarget, 0, len(refs))
 	for _, ref := range refs {
 		if ref == nil {
 			continue
 		}
 
 		// Content is the captured message value and intentionally keeps Discord mention IDs.
-		// DisplayContent is the current guild-local rendering of those IDs.
+		// The display values are derived from that source on every read.
 		ref.DisplayContent = ref.Content
-		if ref.GuildId == "" || len(textutil.ExtractUserMentionIDs(ref.Content)) == 0 {
+		ref.DisplayContentHtml = ref.Content
+		if ref.GuildId == "" {
 			continue
 		}
 
-		targetsByGuild[ref.GuildId] = append(targetsByGuild[ref.GuildId], &ref.DisplayContent)
+		targets = append(targets, mentionDisplayTarget{
+			guildID: ref.GuildId,
+			content: ref.Content,
+			plain:   &ref.DisplayContent,
+			html:    &ref.DisplayContentHtml,
+		})
 	}
 
-	for guildID, targets := range targetsByGuild {
-		h.resolveUserMentions(ctx, guildID, targets...)
-	}
+	h.applyMentionDisplays(ctx, targets)
 }
 
 func (h *wikiHandler) CreateWikiPage(ctx context.Context, req *wikipb.CreateWikiPageRequest) (*wikipb.WikiPage, error) {

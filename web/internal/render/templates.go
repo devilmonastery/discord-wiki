@@ -91,6 +91,7 @@ func LoadTemplates(path string) (*TemplateSet, error) {
 
 	funcMap := template.FuncMap{
 		"renderMarkdown": Markdown,
+		"renderMessage":  RenderMessage,
 		"formatDate": func(t interface{}) string {
 			// Handle protobuf Timestamp
 			if ts, ok := t.(interface{ AsTime() time.Time }); ok {

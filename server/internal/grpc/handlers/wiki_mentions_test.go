@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 
 	wikipb "github.com/devilmonastery/hivemind/api/generated/go/wikipb"
@@ -41,6 +42,15 @@ func TestWikiPageDisplayBodyResolvesCurrentNamesWithoutChangingSource(t *testing
 	if got := pages[0].DisplayBody; got != want {
 		t.Fatalf("resolved wiki page display body = %q, want %q", got, want)
 	}
+
+	displayHTML := pages[0].DisplayHtml
+	const profileLink = `<a href="https://discord.com/users/263527850311680001"><strong>@Current Name</strong></a>`
+	if !strings.Contains(displayHTML, profileLink) {
+		t.Fatalf("wiki page display HTML = %q, want mention link %q", displayHTML, profileLink)
+	}
+	if !strings.Contains(displayHTML, "<@999999999999999999>") {
+		t.Fatalf("wiki page display HTML lost unknown mention: %q", displayHTML)
+	}
 }
 
 func TestWikiReferenceDisplayContentResolvesCurrentNamesWithoutChangingSource(t *testing.T) {
@@ -64,5 +74,11 @@ func TestWikiReferenceDisplayContentResolvesCurrentNamesWithoutChangingSource(t 
 	const want = "Reminder for Current Name"
 	if got := refs[0].DisplayContent; got != want {
 		t.Fatalf("resolved reference display content = %q, want %q", got, want)
+	}
+
+	displayHTML := refs[0].DisplayContentHtml
+	const profileLink = `<a href="https://discord.com/users/263527850311680001"><strong>@Current Name</strong></a>`
+	if !strings.Contains(displayHTML, profileLink) {
+		t.Fatalf("reference display HTML = %q, want mention link %q", displayHTML, profileLink)
 	}
 }
