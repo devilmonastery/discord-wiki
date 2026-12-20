@@ -1,0 +1,119 @@
+{{/*
+  discord_message renders one referenced Discord message: author, timestamp, deep link,
+  message text and attachments. Wiki pages and notes both attach Discord message
+  references, so the markup lives here instead of being copied per surface.
+
+  Input is a dict:
+    "Ref"         message reference (wiki or note) with Author*, MessageTimestamp,
+                  DiscordLink, Content plus the Display* values the server resolved
+    "GuildID"     guild used to build the author avatar URL
+    "AddedTo"     optional container label ("wiki"); when empty the added-at line is skipped
+
+  Wiki references also carry legacy AttachmentUrls without content type or filename;
+  note references simply omit that key, which reads as empty here.
+*/}}
+{{define "discord_message"}}
+<div class="border-l-2 border-purple-500 pl-4 py-2 bg-hive-bg rounded-r-lg">
+  <!-- Author -->
+  <div class="flex justify-between items-start mb-3">
+    <div class="flex items-center gap-3">
+      {{$displayName := .Ref.AuthorDisplayName}}
+      {{if not $displayName}}{{$displayName = .Ref.AuthorUsername}}{{end}}
+      {{$avatarUrl := avatarURL .Ref.AuthorId .GuildID .Ref.AuthorGuildAvatarHash .Ref.AuthorUserAvatarHash}}
+      <img src="{{$avatarUrl}}" alt="{{$displayName}}" class="w-8 h-8 rounded-full border-glitch" />
+
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="text-purple-400 font-mono text-sm font-semibold">
+            {{if .Ref.AuthorDisplayName}}{{.Ref.AuthorDisplayName}}{{else}}{{.Ref.AuthorUsername}}{{end}}
+          </span>
+          {{if .Ref.AuthorDisplayName}}
+          <span class="text-gray-500 text-xs">@{{.Ref.AuthorUsername}}</span>
+          {{end}}
+        </div>
+        <span class="text-gray-500 text-xs">
+          {{formatDate .Ref.MessageTimestamp}}
+        </span>
+      </div>
+    </div>
+    {{if .Ref.DiscordLink}}
+    <a href="{{.Ref.DiscordLink}}"
+       target="_blank"
+       class="text-cyan-400 hover:text-cyan-300 text-sm flex items-center gap-1 whitespace-nowrap">
+      View in Discord →
+    </a>
+    {{end}}
+  </div>
+
+  <!-- Message text -->
+  {{$messageContent := or .Ref.DisplayContentHtml .Ref.DisplayContent .Ref.Content}}
+  {{if $messageContent}}
+  <div class="prose prose-invert prose-cyan text-gray-300 text-sm mb-2 max-w-none break-words overflow-wrap-anywhere bg-gray-900 p-3 rounded">{{$messageContent | renderMessage}}</div>
+  {{else}}
+  <div class="text-gray-500 text-sm mb-2 italic">(no text content)</div>
+  {{end}}
+
+  <!-- Attachments -->
+  {{if or .Ref.Attachments .LegacyURLs}}
+  <div class="mt-3">
+    <div class="flex gap-3 flex-wrap">
+      {{range .Ref.Attachments}}
+        {{template "discord_attachment" dict "URL" .Url "ContentType" .ContentType "Filename" .Filename}}
+      {{end}}
+      {{/* References stored before attachment metadata existed only have the URL. */}}
+      {{if not .Ref.Attachments}}
+        {{range .LegacyURLs}}
+          {{template "discord_attachment" dict "URL" . "ContentType" "" "Filename" ""}}
+        {{end}}
+      {{end}}
+    </div>
+  </div>
+  {{end}}
+
+  {{if .AddedTo}}
+  <div class="text-xs text-gray-500 mt-2">
+    Added to {{.AddedTo}} {{formatDate .Ref.AddedAt}}
+  </div>
+  {{end}}
+</div>
+{{end}}
+
+{{/*
+  discord_attachment renders one attachment tile. Content type decides the shape; without
+  it, as for legacy URLs, the URL itself has to say whether it is an image or a video.
+*/}}
+{{define "discord_attachment"}}
+{{$isImage := or (hasPrefix .ContentType "image/") (and (not .ContentType) (isImageURL .URL))}}
+{{$isVideo := or (hasPrefix .ContentType "video/") (and (not .ContentType) (isVideoURL .URL))}}
+{{$label := .Filename}}
+{{if not $label}}{{$label = "Attachment"}}{{end}}{{if $isImage}}
+  <a href="{{.URL}}" target="_blank" class="block">
+    <img src="{{thumbnailURL .URL}}" alt="{{$label}}"
+         class="max-w-[128px] max-h-[128px] object-contain rounded border-2 border-gray-700 hover:border-cyan-400 transition-colors bg-gray-900" />
+  </a>
+{{else if $isVideo}}
+  <a href="{{.URL}}" target="_blank" class="group relative block">
+    <video src="{{.URL}}" class="w-32 h-32 object-cover rounded border-2 border-gray-700 group-hover:border-cyan-400 transition-colors bg-gray-900"></video>
+    <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+      <svg class="w-12 h-12 text-white/80 group-hover:text-cyan-400 transition-colors" fill="currentColor" viewBox="0 0 20 20">
+        <path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z"/>
+      </svg>
+    </div>
+    <div class="absolute bottom-1 right-1 bg-black bg-opacity-75 px-1.5 py-0.5 rounded text-xs text-white">
+      {{fileExtension .URL}}
+    </div>
+  </a>
+{{else}}
+  <a href="{{.URL}}" target="_blank" class="group relative block">
+    <div class="w-32 h-32 bg-gray-800 rounded border-2 border-gray-700 group-hover:border-cyan-400 transition-colors flex flex-col items-center justify-center p-2">
+      <svg class="w-10 h-10 text-gray-400 group-hover:text-cyan-400 transition-colors mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+      </svg>
+      <span class="text-xs text-gray-400 group-hover:text-cyan-400 font-mono transition-colors truncate max-w-full">{{fileExtension .URL}}</span>
+      {{if .Filename}}
+      <span class="text-xs text-gray-500 group-hover:text-gray-300 transition-colors truncate max-w-full">{{.Filename}}</span>
+      {{end}}
+    </div>
+  </a>
+{{end}}
+{{end}}

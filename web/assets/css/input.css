@@ -59,3 +59,13 @@
   @apply p-4 border border-cyan-500/30 bg-gray-900/50 rounded;
   @apply min-h-[500px] overflow-y-auto;
 }
+
+/* Discord user mentions, linked to the user's profile. */
+a[href^="https://discord.com/users/"] {
+  @apply inline-block rounded bg-indigo-400/20 px-1.5 py-0.5 font-semibold text-indigo-200 no-underline;
+  transition: background-color 150ms ease-in-out, color 150ms ease-in-out;
+}
+
+a[href^="https://discord.com/users/"]:hover {
+  @apply bg-indigo-400/30 text-white;
+}

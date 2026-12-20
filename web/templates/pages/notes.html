@@ -57,11 +57,7 @@
 
           <!-- Body Preview -->
           <div class="text-gray-300 text-sm mb-2">
-            {{if gt (len .Body) 200}}
-            {{slice .Body 0 200}}...
-            {{else}}
-            {{.Body}}
-            {{end}}
+            {{preview (or .DisplayBody .Body) 200}}
           </div>
 
           <!-- Tags -->

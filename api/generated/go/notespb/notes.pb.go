@@ -44,10 +44,14 @@ type Note struct {
 	// Metadata
 	Tags []string `protobuf:"bytes,13,rep,name=tags,proto3" json:"tags,omitempty"`
 	// Timestamps
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Body with Discord user mentions resolved to @-prefixed current guild-local display names.
+	DisplayBody string `protobuf:"bytes,16,opt,name=display_body,json=displayBody,proto3" json:"display_body,omitempty"`
+	// Body for HTML rendering, with user mentions linked to their Discord profiles.
+	DisplayBodyHtml string `protobuf:"bytes,17,opt,name=display_body_html,json=displayBodyHtml,proto3" json:"display_body_html,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Note) Reset() {
@@ -183,6 +187,20 @@ func (x *Note) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *Note) GetDisplayBody() string {
+	if x != nil {
+		return x.DisplayBody
+	}
+	return ""
+}
+
+func (x *Note) GetDisplayBodyHtml() string {
+	if x != nil {
+		return x.DisplayBodyHtml
+	}
+	return ""
 }
 
 type CreateNoteRequest struct {
@@ -932,8 +950,12 @@ type NoteMessageReference struct {
 	Attachments           []*AttachmentMetadata  `protobuf:"bytes,12,rep,name=attachments,proto3" json:"attachments,omitempty"`
 	AddedAt               *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=added_at,json=addedAt,proto3" json:"added_at,omitempty"`
 	DiscordLink           string                 `protobuf:"bytes,14,opt,name=discord_link,json=discordLink,proto3" json:"discord_link,omitempty"` // Computed: Discord message URL
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// Captured message content with mentions resolved to @-prefixed current guild-local display names.
+	DisplayContent string `protobuf:"bytes,16,opt,name=display_content,json=displayContent,proto3" json:"display_content,omitempty"`
+	// Captured message content for HTML rendering, with user mentions linked to their Discord profiles.
+	DisplayContentHtml string `protobuf:"bytes,17,opt,name=display_content_html,json=displayContentHtml,proto3" json:"display_content_html,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *NoteMessageReference) Reset() {
@@ -1067,6 +1089,20 @@ func (x *NoteMessageReference) GetAddedAt() *timestamppb.Timestamp {
 func (x *NoteMessageReference) GetDiscordLink() string {
 	if x != nil {
 		return x.DiscordLink
+	}
+	return ""
+}
+
+func (x *NoteMessageReference) GetDisplayContent() string {
+	if x != nil {
+		return x.DisplayContent
+	}
+	return ""
+}
+
+func (x *NoteMessageReference) GetDisplayContentHtml() string {
+	if x != nil {
+		return x.DisplayContentHtml
 	}
 	return ""
 }
@@ -1279,7 +1315,7 @@ var File_notes_proto protoreflect.FileDescriptor
 
 const file_notes_proto_rawDesc = "" +
 	"\n" +
-	"\vnotes.proto\x12\x0ehivemind.notes\x1a\fcommon.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8a\x04\n" +
+	"\vnotes.proto\x12\x0ehivemind.notes\x1a\fcommon.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd9\x04\n" +
 	"\x04Note\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -1300,7 +1336,9 @@ const file_notes_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xaf\x01\n" +
+	"updated_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12!\n" +
+	"\fdisplay_body\x18\x10 \x01(\tR\vdisplayBody\x12*\n" +
+	"\x11display_body_html\x18\x11 \x01(\tR\x0fdisplayBodyHtml\"\xaf\x01\n" +
 	"\x11CreateNoteRequest\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x12\n" +
 	"\x04body\x18\x02 \x01(\tR\x04body\x12\x19\n" +
@@ -1350,7 +1388,7 @@ const file_notes_proto_rawDesc = "" +
 	"\bfilename\x18\x03 \x01(\tR\bfilename\x12\x14\n" +
 	"\x05width\x18\x04 \x01(\x05R\x05width\x12\x16\n" +
 	"\x06height\x18\x05 \x01(\x05R\x06height\x12\x12\n" +
-	"\x04size\x18\x06 \x01(\x03R\x04size\"\x81\x05\n" +
+	"\x04size\x18\x06 \x01(\x03R\x04size\"\xdc\x05\n" +
 	"\x14NoteMessageReference\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\anote_id\x18\x02 \x01(\tR\x06noteId\x12\x1d\n" +
@@ -1369,7 +1407,9 @@ const file_notes_proto_rawDesc = "" +
 	"\x11message_timestamp\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\x10messageTimestamp\x12D\n" +
 	"\vattachments\x18\f \x03(\v2\".hivemind.notes.AttachmentMetadataR\vattachments\x125\n" +
 	"\badded_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\aaddedAt\x12!\n" +
-	"\fdiscord_link\x18\x0e \x01(\tR\vdiscordLink\"\xb1\x03\n" +
+	"\fdiscord_link\x18\x0e \x01(\tR\vdiscordLink\x12'\n" +
+	"\x0fdisplay_content\x18\x10 \x01(\tR\x0edisplayContent\x120\n" +
+	"\x14display_content_html\x18\x11 \x01(\tR\x12displayContentHtml\"\xb1\x03\n" +
 	"\x1eAddNoteMessageReferenceRequest\x12\x17\n" +
 	"\anote_id\x18\x01 \x01(\tR\x06noteId\x12\x1d\n" +
 	"\n" +

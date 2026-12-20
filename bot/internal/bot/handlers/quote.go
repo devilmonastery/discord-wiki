@@ -8,7 +8,14 @@ import (
 	"github.com/bwmarrin/discordgo"
 	quotespb "github.com/devilmonastery/hivemind/api/generated/go/quotespb"
 	"github.com/devilmonastery/hivemind/internal/client"
+	"github.com/devilmonastery/hivemind/internal/pkg/textutil"
 	"github.com/devilmonastery/hivemind/internal/pkg/urlutil"
+)
+
+// Discord's per-character limits for the embed text it accepts.
+const (
+	discordEmbedDescriptionLimit = 4096
+	discordEmbedFieldLimit       = 1024
 )
 
 // buildQuoteEmbed creates a standardized embed for displaying a quote
@@ -59,7 +66,8 @@ func buildQuoteEmbed(quote *quotespb.Quote) *discordgo.MessageEmbed {
 	}
 
 	embed := &discordgo.MessageEmbed{
-		Description: quoteText,
+		// Discord rejects embeds whose description exceeds its character limit.
+		Description: textutil.Truncate(quoteText, discordEmbedDescriptionLimit),
 		Color:       0x5865F2, // Discord blurple
 	}
 
@@ -68,7 +76,7 @@ func buildQuoteEmbed(quote *quotespb.Quote) *discordgo.MessageEmbed {
 		embed.Fields = []*discordgo.MessageEmbedField{
 			{
 				Name:   "Tags",
-				Value:  strings.Join(quote.Tags, ", "),
+				Value:  textutil.Truncate(strings.Join(quote.Tags, ", "), discordEmbedFieldLimit),
 				Inline: false,
 			},
 		}
@@ -287,9 +295,7 @@ func handleQuoteSearch(s *discordgo.Session, i *discordgo.InteractionCreate, sub
 		quote := resp.Quotes[idx]
 		// Create a label (truncate if too long - Discord max is 100 chars)
 		label := quote.Body
-		if len(label) > 100 {
-			label = label[:97] + "..."
-		}
+		label = textutil.Truncate(label, 100)
 
 		// Create a description with attribution
 		description := ""
@@ -299,9 +305,7 @@ func handleQuoteSearch(s *discordgo.Session, i *discordgo.InteractionCreate, sub
 		}
 		if sourceAuthorName != "" {
 			description = fmt.Sprintf("by %s", sourceAuthorName)
-			if len(description) > 100 {
-				description = description[:97] + "..."
-			}
+			description = textutil.Truncate(description, 100)
 		}
 
 		options = append(options, discordgo.SelectMenuOption{

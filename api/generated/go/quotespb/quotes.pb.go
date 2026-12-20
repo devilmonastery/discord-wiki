@@ -29,21 +29,25 @@ type Quote struct {
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Body  string                 `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
 	// Ownership
-	AuthorId              string `protobuf:"bytes,3,opt,name=author_id,json=authorId,proto3" json:"author_id,omitempty"`                         // Who saved the quote (internal user ID)
-	AuthorDiscordId       string `protobuf:"bytes,15,opt,name=author_discord_id,json=authorDiscordId,proto3" json:"author_discord_id,omitempty"` // Discord ID of who saved the quote
-	AuthorUsername        string `protobuf:"bytes,4,opt,name=author_username,json=authorUsername,proto3" json:"author_username,omitempty"`
-	AuthorGuildNick       string `protobuf:"bytes,17,opt,name=author_guild_nick,json=authorGuildNick,proto3" json:"author_guild_nick,omitempty"`                     // Guild nickname of who saved the quote (current)
+	AuthorId        string `protobuf:"bytes,3,opt,name=author_id,json=authorId,proto3" json:"author_id,omitempty"`                         // Who saved the quote (internal user ID)
+	AuthorDiscordId string `protobuf:"bytes,15,opt,name=author_discord_id,json=authorDiscordId,proto3" json:"author_discord_id,omitempty"` // Discord ID of who saved the quote
+	// Current display name of who saved the quote (from guild membership).
+	AuthorUsername string `protobuf:"bytes,4,opt,name=author_username,json=authorUsername,proto3" json:"author_username,omitempty"`
+	// Legacy guild nickname of who saved the quote; author_username carries the resolved name.
+	AuthorGuildNick       string `protobuf:"bytes,17,opt,name=author_guild_nick,json=authorGuildNick,proto3" json:"author_guild_nick,omitempty"`
 	AuthorGuildAvatarHash string `protobuf:"bytes,19,opt,name=author_guild_avatar_hash,json=authorGuildAvatarHash,proto3" json:"author_guild_avatar_hash,omitempty"` // Guild-specific avatar
 	AuthorUserAvatarHash  string `protobuf:"bytes,20,opt,name=author_user_avatar_hash,json=authorUserAvatarHash,proto3" json:"author_user_avatar_hash,omitempty"`    // Global user avatar
 	GuildId               string `protobuf:"bytes,5,opt,name=guild_id,json=guildId,proto3" json:"guild_id,omitempty"`
 	GuildName             string `protobuf:"bytes,6,opt,name=guild_name,json=guildName,proto3" json:"guild_name,omitempty"` // Guild display name
 	// Source message information
-	SourceMsgId                    string   `protobuf:"bytes,7,opt,name=source_msg_id,json=sourceMsgId,proto3" json:"source_msg_id,omitempty"` // Original Discord message ID
-	SourceChannelId                string   `protobuf:"bytes,8,opt,name=source_channel_id,json=sourceChannelId,proto3" json:"source_channel_id,omitempty"`
-	SourceChannelName              string   `protobuf:"bytes,9,opt,name=source_channel_name,json=sourceChannelName,proto3" json:"source_channel_name,omitempty"`
-	SourceMsgAuthorDiscordId       string   `protobuf:"bytes,10,opt,name=source_msg_author_discord_id,json=sourceMsgAuthorDiscordId,proto3" json:"source_msg_author_discord_id,omitempty"`                     // Who said it
-	SourceMsgAuthorUsername        string   `protobuf:"bytes,11,opt,name=source_msg_author_username,json=sourceMsgAuthorUsername,proto3" json:"source_msg_author_username,omitempty"`                          // Username at time of quote
-	SourceMsgAuthorGuildNick       string   `protobuf:"bytes,18,opt,name=source_msg_author_guild_nick,json=sourceMsgAuthorGuildNick,proto3" json:"source_msg_author_guild_nick,omitempty"`                     // Guild nickname of who said it (current)
+	SourceMsgId              string `protobuf:"bytes,7,opt,name=source_msg_id,json=sourceMsgId,proto3" json:"source_msg_id,omitempty"` // Original Discord message ID
+	SourceChannelId          string `protobuf:"bytes,8,opt,name=source_channel_id,json=sourceChannelId,proto3" json:"source_channel_id,omitempty"`
+	SourceChannelName        string `protobuf:"bytes,9,opt,name=source_channel_name,json=sourceChannelName,proto3" json:"source_channel_name,omitempty"`
+	SourceMsgAuthorDiscordId string `protobuf:"bytes,10,opt,name=source_msg_author_discord_id,json=sourceMsgAuthorDiscordId,proto3" json:"source_msg_author_discord_id,omitempty"` // Who said it
+	// Current display name of who said it (from guild membership).
+	SourceMsgAuthorUsername string `protobuf:"bytes,11,opt,name=source_msg_author_username,json=sourceMsgAuthorUsername,proto3" json:"source_msg_author_username,omitempty"`
+	// Legacy guild nickname of who said it; source_msg_author_username carries the resolved name.
+	SourceMsgAuthorGuildNick       string   `protobuf:"bytes,18,opt,name=source_msg_author_guild_nick,json=sourceMsgAuthorGuildNick,proto3" json:"source_msg_author_guild_nick,omitempty"`
 	SourceMsgAuthorGuildAvatarHash string   `protobuf:"bytes,21,opt,name=source_msg_author_guild_avatar_hash,json=sourceMsgAuthorGuildAvatarHash,proto3" json:"source_msg_author_guild_avatar_hash,omitempty"` // Guild-specific avatar of who said it
 	SourceMsgAuthorUserAvatarHash  string   `protobuf:"bytes,22,opt,name=source_msg_author_user_avatar_hash,json=sourceMsgAuthorUserAvatarHash,proto3" json:"source_msg_author_user_avatar_hash,omitempty"`    // Global user avatar of who said it
 	MentionedUserIds               []string `protobuf:"bytes,12,rep,name=mentioned_user_ids,json=mentionedUserIds,proto3" json:"mentioned_user_ids,omitempty"`                                                 // Discord user IDs mentioned
@@ -53,9 +57,13 @@ type Quote struct {
 	CreatedAt          *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	SourceMsgTimestamp *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=source_msg_timestamp,json=sourceMsgTimestamp,proto3" json:"source_msg_timestamp,omitempty"` // When the original Discord message was sent
 	// Relevance score (cosine similarity, 0-1), populated by SearchQuotes only.
-	Score         float64 `protobuf:"fixed64,23,opt,name=score,proto3" json:"score,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Score float64 `protobuf:"fixed64,23,opt,name=score,proto3" json:"score,omitempty"`
+	// Body with Discord user mentions resolved to @-prefixed current guild-local display names.
+	DisplayBody string `protobuf:"bytes,24,opt,name=display_body,json=displayBody,proto3" json:"display_body,omitempty"`
+	// Body for HTML rendering, with user mentions linked to their Discord profiles.
+	DisplayBodyHtml string `protobuf:"bytes,25,opt,name=display_body_html,json=displayBodyHtml,proto3" json:"display_body_html,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Quote) Reset() {
@@ -247,6 +255,20 @@ func (x *Quote) GetScore() float64 {
 		return x.Score
 	}
 	return 0
+}
+
+func (x *Quote) GetDisplayBody() string {
+	if x != nil {
+		return x.DisplayBody
+	}
+	return ""
+}
+
+func (x *Quote) GetDisplayBodyHtml() string {
+	if x != nil {
+		return x.DisplayBodyHtml
+	}
+	return ""
 }
 
 type CreateQuoteRequest struct {
@@ -834,7 +856,7 @@ var File_quotes_proto protoreflect.FileDescriptor
 
 const file_quotes_proto_rawDesc = "" +
 	"\n" +
-	"\fquotes.proto\x12\x0fhivemind.quotes\x1a\fcommon.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa9\b\n" +
+	"\fquotes.proto\x12\x0fhivemind.quotes\x1a\fcommon.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf8\b\n" +
 	"\x05Quote\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04body\x18\x02 \x01(\tR\x04body\x12\x1b\n" +
@@ -861,7 +883,9 @@ const file_quotes_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12L\n" +
 	"\x14source_msg_timestamp\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\x12sourceMsgTimestamp\x12\x14\n" +
-	"\x05score\x18\x17 \x01(\x01R\x05score\"\xa2\x03\n" +
+	"\x05score\x18\x17 \x01(\x01R\x05score\x12!\n" +
+	"\fdisplay_body\x18\x18 \x01(\tR\vdisplayBody\x12*\n" +
+	"\x11display_body_html\x18\x19 \x01(\tR\x0fdisplayBodyHtml\"\xa2\x03\n" +
 	"\x12CreateQuoteRequest\x12\x12\n" +
 	"\x04body\x18\x01 \x01(\tR\x04body\x12\x19\n" +
 	"\bguild_id\x18\x02 \x01(\tR\aguildId\x12\"\n" +

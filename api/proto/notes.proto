@@ -64,6 +64,11 @@ message Note {
   // Timestamps
   google.protobuf.Timestamp created_at = 14;
   google.protobuf.Timestamp updated_at = 15;
+
+  // Body with Discord user mentions resolved to @-prefixed current guild-local display names.
+  string display_body = 16;
+  // Body for HTML rendering, with user mentions linked to their Discord profiles.
+  string display_body_html = 17;
 }
 
 message CreateNoteRequest {
@@ -157,6 +162,11 @@ message NoteMessageReference {
   repeated AttachmentMetadata attachments = 12;
   google.protobuf.Timestamp added_at = 13;
   string discord_link = 14; // Computed: Discord message URL
+
+  // Captured message content with mentions resolved to @-prefixed current guild-local display names.
+  string display_content = 16;
+  // Captured message content for HTML rendering, with user mentions linked to their Discord profiles.
+  string display_content_html = 17;
 }
 
 message AddNoteMessageReferenceRequest {

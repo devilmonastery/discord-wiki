@@ -138,3 +138,23 @@ func TestMarkdownEmptyInput(t *testing.T) {
 		t.Errorf("Expected minimal output for empty input, got: %q", resultStr)
 	}
 }
+
+func TestRenderMessagePreservesChatFormatting(t *testing.T) {
+	result := string(RenderMessage("first\nsecond https://example.com"))
+
+	for _, expected := range []string{"<br", "first", "second", `href="https://example.com"`} {
+		if !strings.Contains(result, expected) {
+			t.Fatalf("RenderMessage() = %q, want it to contain %q", result, expected)
+		}
+	}
+}
+
+func TestRenderMessagePreservesMentionProfileLinks(t *testing.T) {
+	result := string(RenderMessage(`hello <a href="https://discord.com/users/123"><strong>@Elias</strong></a>`))
+
+	for _, expected := range []string{`href="https://discord.com/users/123"`, "<strong>", "@Elias", "</a>"} {
+		if !strings.Contains(result, expected) {
+			t.Fatalf("RenderMessage() = %q, want it to preserve mention link element %q", result, expected)
+		}
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"github.com/bwmarrin/discordgo"
 	discordpb "github.com/devilmonastery/hivemind/api/generated/go/discordpb"
 	"github.com/devilmonastery/hivemind/internal/client"
+	"github.com/devilmonastery/hivemind/internal/pkg/textutil"
 )
 
 // PostWikiCreated posts an announcement for a newly created wiki page
@@ -95,9 +96,7 @@ func PostQuoteCreated(s *discordgo.Session, grpcClient *client.Client, guildID, 
 
 	// Truncate quote if too long
 	displayBody := quoteBody
-	if len(displayBody) > 300 {
-		displayBody = displayBody[:297] + "..."
-	}
+	displayBody = textutil.Truncate(displayBody, 300)
 
 	// Build embed
 	var description string

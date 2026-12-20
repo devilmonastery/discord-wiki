@@ -10,6 +10,7 @@ import (
 	notespb "github.com/devilmonastery/hivemind/api/generated/go/notespb"
 	"github.com/devilmonastery/hivemind/bot/internal/config"
 	"github.com/devilmonastery/hivemind/internal/client"
+	"github.com/devilmonastery/hivemind/internal/pkg/textutil"
 	"github.com/devilmonastery/hivemind/internal/pkg/urlutil"
 )
 
@@ -227,9 +228,7 @@ func createNoteEmbed(note *notespb.Note, references []*notespb.NoteMessageRefere
 
 			// Truncate content preview
 			contentPreview := ref.Content
-			if len(contentPreview) > 60 {
-				contentPreview = contentPreview[:57] + "..."
-			}
+			contentPreview = textutil.Truncate(contentPreview, 60)
 
 			refsList += fmt.Sprintf("• [%s](%s) - %s\n  _%s_\n", ref.AuthorUsername, messageLink, timestamp, contentPreview)
 		}
@@ -401,9 +400,7 @@ func handleNoteView(s *discordgo.Session, i *discordgo.InteractionCreate, subcom
 			title = "(untitled)"
 		}
 		preview := note.Body
-		if len(preview) > 60 {
-			preview = preview[:57] + "..."
-		}
+		preview = textutil.Truncate(preview, 60)
 		content.WriteString(fmt.Sprintf("%d. **%s**\n   %s\n", idx+1, title, preview))
 		if len(note.Tags) > 0 {
 			content.WriteString(fmt.Sprintf("   Tags: %s\n", strings.Join(note.Tags, ", ")))
@@ -518,33 +515,24 @@ func handleNoteSearch(s *discordgo.Session, i *discordgo.InteractionCreate, subc
 	for idx := 0; idx < displayLimit; idx++ {
 		note := resp.Notes[idx]
 
-		// Create a label from title or body snippet (truncate if too long - Discord max is 100 chars)
+		// Create a label from title or body snippet; Discord caps option text at 100 characters
 		label := note.Title
 		if label == "" {
 			// Use body snippet if no title
 			label = note.Body
-			if len(label) > 100 {
-				label = label[:97] + "..."
-			}
-		} else if len(label) > 100 {
-			label = label[:97] + "..."
 		}
+		label = textutil.Truncate(label, 100)
 
 		// Create a description with body snippet or tags
 		description := ""
 		if note.Title != "" && note.Body != "" {
 			// If we have a title, show body snippet in description
 			description = note.Body
-			if len(description) > 100 {
-				description = description[:97] + "..."
-			}
 		} else if len(note.Tags) > 0 {
 			// Otherwise show tags
 			description = "Tags: " + strings.Join(note.Tags, ", ")
-			if len(description) > 100 {
-				description = description[:97] + "..."
-			}
 		}
+		description = textutil.Truncate(description, 100)
 
 		options = append(options, discordgo.SelectMenuOption{
 			Label:       label,
@@ -663,9 +651,8 @@ func handleNoteEditButton(s *discordgo.Session, i *discordgo.InteractionCreate, 
 
 	// Check if body exceeds Discord's modal limit
 	body := note.Body
-	if len(body) > 4000 {
-		truncatedBody := body[:3900]
-		body = truncatedBody + "\n\n[Note truncated - please use web interface to edit full content]"
+	if cut := textutil.Cut(body, 3900); cut != body {
+		body = cut + "\n\n[Note truncated - please use web interface to edit full content]"
 	}
 
 	// Show modal to edit the note
@@ -978,9 +965,7 @@ func handleNoteAutocomplete(s *discordgo.Session, i *discordgo.InteractionCreate
 		}
 
 		// Limit title length for display
-		if len(displayTitle) > 100 {
-			displayTitle = displayTitle[:97] + "..."
-		}
+		displayTitle = textutil.Truncate(displayTitle, 100)
 
 		choices = append(choices, &discordgo.ApplicationCommandOptionChoice{
 			Name:  displayTitle,

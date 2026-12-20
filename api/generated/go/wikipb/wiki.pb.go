@@ -46,8 +46,10 @@ type WikiPage struct {
 	Slug string `protobuf:"bytes,14,opt,name=slug,proto3" json:"slug,omitempty"`
 	// Full-text relevance score, populated by SearchWikiPages only (0 otherwise)
 	Score float64 `protobuf:"fixed64,15,opt,name=score,proto3" json:"score,omitempty"`
-	// Body with Discord user mentions resolved to current guild-local display names.
-	DisplayBody   string `protobuf:"bytes,16,opt,name=display_body,json=displayBody,proto3" json:"display_body,omitempty"`
+	// Body with Discord user mentions resolved to @-prefixed current guild-local display names.
+	DisplayBody string `protobuf:"bytes,16,opt,name=display_body,json=displayBody,proto3" json:"display_body,omitempty"`
+	// Body for HTML rendering, with user mentions linked to their Discord profiles.
+	DisplayHtml   string `protobuf:"bytes,17,opt,name=display_html,json=displayHtml,proto3" json:"display_html,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -190,6 +192,13 @@ func (x *WikiPage) GetScore() float64 {
 func (x *WikiPage) GetDisplayBody() string {
 	if x != nil {
 		return x.DisplayBody
+	}
+	return ""
+}
+
+func (x *WikiPage) GetDisplayHtml() string {
+	if x != nil {
+		return x.DisplayHtml
 	}
 	return ""
 }
@@ -1036,10 +1045,12 @@ type WikiMessageReference struct {
 	AddedByUserId string                 `protobuf:"bytes,13,opt,name=added_by_user_id,json=addedByUserId,proto3" json:"added_by_user_id,omitempty"`
 	// Computed Discord link
 	DiscordLink string `protobuf:"bytes,14,opt,name=discord_link,json=discordLink,proto3" json:"discord_link,omitempty"`
-	// Content with Discord user mentions resolved to current guild-local display names.
+	// Captured message content with mentions resolved to @-prefixed current guild-local display names.
 	DisplayContent string `protobuf:"bytes,18,opt,name=display_content,json=displayContent,proto3" json:"display_content,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Captured message content for HTML rendering, with mentions linked to their Discord profiles.
+	DisplayContentHtml string `protobuf:"bytes,19,opt,name=display_content_html,json=displayContentHtml,proto3" json:"display_content_html,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *WikiMessageReference) Reset() {
@@ -1194,6 +1205,13 @@ func (x *WikiMessageReference) GetDiscordLink() string {
 func (x *WikiMessageReference) GetDisplayContent() string {
 	if x != nil {
 		return x.DisplayContent
+	}
+	return ""
+}
+
+func (x *WikiMessageReference) GetDisplayContentHtml() string {
+	if x != nil {
+		return x.DisplayContentHtml
 	}
 	return ""
 }
@@ -1556,7 +1574,7 @@ var File_wiki_proto protoreflect.FileDescriptor
 const file_wiki_proto_rawDesc = "" +
 	"\n" +
 	"\n" +
-	"wiki.proto\x12\rhivemind.wiki\x1a\fcommon.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x85\x04\n" +
+	"wiki.proto\x12\rhivemind.wiki\x1a\fcommon.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa8\x04\n" +
 	"\bWikiPage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -1578,7 +1596,8 @@ const file_wiki_proto_rawDesc = "" +
 	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x12\n" +
 	"\x04slug\x18\x0e \x01(\tR\x04slug\x12\x14\n" +
 	"\x05score\x18\x0f \x01(\x01R\x05score\x12!\n" +
-	"\fdisplay_body\x18\x10 \x01(\tR\vdisplayBody\"\x8f\x01\n" +
+	"\fdisplay_body\x18\x10 \x01(\tR\vdisplayBody\x12!\n" +
+	"\fdisplay_html\x18\x11 \x01(\tR\vdisplayHtml\"\x8f\x01\n" +
 	"\x15CreateWikiPageRequest\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x12\n" +
 	"\x04body\x18\x02 \x01(\tR\x04body\x12\x19\n" +
@@ -1633,7 +1652,7 @@ const file_wiki_proto_rawDesc = "" +
 	"\x13WikiTitleSuggestion\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
-	"\x04slug\x18\x03 \x01(\tR\x04slug\"\x84\x06\n" +
+	"\x04slug\x18\x03 \x01(\tR\x04slug\"\xb6\x06\n" +
 	"\x14WikiMessageReference\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12 \n" +
 	"\fwiki_page_id\x18\x02 \x01(\tR\n" +
@@ -1656,7 +1675,8 @@ const file_wiki_proto_rawDesc = "" +
 	"\badded_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\aaddedAt\x12'\n" +
 	"\x10added_by_user_id\x18\r \x01(\tR\raddedByUserId\x12!\n" +
 	"\fdiscord_link\x18\x0e \x01(\tR\vdiscordLink\x12'\n" +
-	"\x0fdisplay_content\x18\x12 \x01(\tR\x0edisplayContent\"\xa7\x01\n" +
+	"\x0fdisplay_content\x18\x12 \x01(\tR\x0edisplayContent\x120\n" +
+	"\x14display_content_html\x18\x13 \x01(\tR\x12displayContentHtml\"\xa7\x01\n" +
 	"\x12AttachmentMetadata\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12!\n" +
 	"\fcontent_type\x18\x02 \x01(\tR\vcontentType\x12\x1a\n" +

@@ -10,6 +10,7 @@ import (
 	notespb "github.com/devilmonastery/hivemind/api/generated/go/notespb"
 	quotespb "github.com/devilmonastery/hivemind/api/generated/go/quotespb"
 	wikipb "github.com/devilmonastery/hivemind/api/generated/go/wikipb"
+	"github.com/devilmonastery/hivemind/internal/pkg/textutil"
 )
 
 // ActivityItem represents a unified activity item for the home feed
@@ -18,8 +19,7 @@ type ActivityItem struct {
 	ID             string
 	Title          string
 	Slug           string // URL-friendly slug (for wiki pages)
-	Body           string
-	Preview        string // First 200 chars of body
+	Preview        string // Flattened, resolved summary of the content
 	GuildID        string
 	GuildName      string
 	ChannelName    string
@@ -27,6 +27,19 @@ type ActivityItem struct {
 	Author         string
 	Tags           []string
 	ReferenceCount int32 // Number of message references (for wiki pages)
+}
+
+// previewRunes bounds how much text a feed card shows before truncating.
+const previewRunes = 200
+
+// previewFrom builds a feed card's plaintext summary. The server-resolved text
+// wins because it carries current Discord mention names; the stored source is
+// only used when no resolved text was returned.
+func previewFrom(displayed, source string) string {
+	if displayed != "" {
+		return textutil.PlainTextPreview(displayed, previewRunes)
+	}
+	return textutil.PlainTextPreview(source, previewRunes)
 }
 
 // Home handles the home page
@@ -108,8 +121,7 @@ func (h *Handler) fetchRecentActivity(ctx context.Context, r *http.Request, w ht
 				Type:        "note",
 				ID:          note.Id,
 				Title:       note.Title,
-				Body:        note.Body,
-				Preview:     truncateText(note.Body, 200),
+				Preview:     previewFrom(note.DisplayBody, note.Body),
 				GuildID:     note.GuildId,
 				GuildName:   note.GuildName,
 				ChannelName: note.ChannelName,
@@ -148,8 +160,7 @@ func (h *Handler) fetchRecentActivity(ctx context.Context, r *http.Request, w ht
 				Type:        "quote",
 				ID:          quote.Id,
 				Title:       quoteTitle,
-				Body:        quote.Body,
-				Preview:     truncateText(quote.Body, 200),
+				Preview:     previewFrom(quote.DisplayBody, quote.Body),
 				GuildID:     quote.GuildId,
 				GuildName:   quote.GuildName,
 				ChannelName: quote.SourceChannelName,
@@ -193,8 +204,7 @@ func (h *Handler) fetchRecentActivity(ctx context.Context, r *http.Request, w ht
 				ID:             page.Id,
 				Title:          page.Title,
 				Slug:           page.Slug,
-				Body:           page.Body,
-				Preview:        truncateText(page.Body, 200),
+				Preview:        previewFrom(page.DisplayBody, page.Body),
 				GuildID:        page.GuildId,
 				GuildName:      page.GuildName,
 				ChannelName:    page.ChannelName,
@@ -217,12 +227,4 @@ func (h *Handler) fetchRecentActivity(ctx context.Context, r *http.Request, w ht
 	}
 
 	return activity, nil
-}
-
-// truncateText truncates text to maxLen characters, adding "..." if truncated
-func truncateText(text string, maxLen int) string {
-	if len(text) <= maxLen {
-		return text
-	}
-	return text[:maxLen] + "..."
 }
