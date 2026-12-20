@@ -127,7 +127,7 @@
       },
       "producer": "kubernetes.manifestbundle.hivemind",
       "artifact": "kubernetes.manifestbundle/manifests:.infracode/environments/home/prod/kubernetes/hivemind/apps-deployment-hivemind-hivemind-bot.yaml",
-      "sha256": "41fabab879f40ea8201ebf0c7084a862ff9c410fa46275e9f774bd7339295600"
+      "sha256": "9a6dd20de486ceb44a3a5248d360bf7e31d491c0c527ad9e45bb279384df2a9b"
     },
     ".infracode/environments/home/prod/kubernetes/hivemind/apps-deployment-hivemind-hivemind-server.yaml": {
       "scope": {
@@ -135,7 +135,7 @@
       },
       "producer": "kubernetes.manifestbundle.hivemind",
       "artifact": "kubernetes.manifestbundle/manifests:.infracode/environments/home/prod/kubernetes/hivemind/apps-deployment-hivemind-hivemind-server.yaml",
-      "sha256": "419474c3d9812ceef423ae0a28c7bfaaf3de8df8d97bfd963c5817f153104248"
+      "sha256": "90b1f7a0c0137f7a8acb66f9953d4a085268de171492344f3f512a2e1180860a"
     },
     ".infracode/environments/home/prod/kubernetes/hivemind/apps-deployment-hivemind-hivemind-web.yaml": {
       "scope": {
@@ -143,7 +143,7 @@
       },
       "producer": "kubernetes.manifestbundle.hivemind",
       "artifact": "kubernetes.manifestbundle/manifests:.infracode/environments/home/prod/kubernetes/hivemind/apps-deployment-hivemind-hivemind-web.yaml",
-      "sha256": "469323974ee6d0ea5f2cd8af56d2bcdc7eef31e546570f8f4a1cc4e289b72aa6"
+      "sha256": "a2c9a93fb0a9cd1eded6164b35dcd2dff9b3a31d94faa89adc8b97561fceb3cc"
     },
     ".infracode/environments/home/prod/kubernetes/hivemind/cert-manager-io-certificate-hivemind-hivemind-tls-cert.yaml": {
       "scope": {
@@ -287,7 +287,7 @@
       },
       "producer": "infracode",
       "artifact": "infracode/generated-index:.infracode/index/artifacts.jsonl",
-      "sha256": "7047af0bbce23acd0818644241ffe91f347ff63b3533afbad1653ab8823833ed"
+      "sha256": "ea40245d45fe95b0cf701186d3bf59444ce405efcebe2082be665dc175b53ef1"
     },
     ".infracode/index/ownership.json": {
       "scope": {
