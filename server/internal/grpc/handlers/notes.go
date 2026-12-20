@@ -24,16 +24,78 @@ type NoteHandler struct {
 	notespb.UnimplementedNoteServiceServer
 	noteService     *services.NoteService
 	discordUserRepo repositories.DiscordUserRepository
+	mentions        *mentionResolver
 	log             *slog.Logger
 }
 
 // NewNoteHandler creates a new note handler
-func NewNoteHandler(noteService *services.NoteService, discordUserRepo repositories.DiscordUserRepository) *NoteHandler {
+func NewNoteHandler(noteService *services.NoteService, discordUserRepo repositories.DiscordUserRepository, guildMemberRepo repositories.GuildMemberRepository) *NoteHandler {
+	log := slog.Default().With(slog.String("handler", "note"))
 	return &NoteHandler{
 		noteService:     noteService,
 		discordUserRepo: discordUserRepo,
-		log:             slog.Default().With(slog.String("handler", "note")),
+		mentions:        newMentionResolver(guildMemberRepo, log),
+		log:             log,
 	}
+}
+
+// applyNoteDisplayBodies derives the display values for each note's body. The
+// stored body keeps Discord mention IDs; display values are rebuilt on every read.
+func (h *NoteHandler) applyNoteDisplayBodies(ctx context.Context, notes []*notespb.Note) {
+	targets := make([]mentionDisplayTarget, 0, len(notes))
+	for _, note := range notes {
+		if note == nil {
+			continue
+		}
+
+		note.DisplayBody = note.Body
+		note.DisplayBodyHtml = note.Body
+		if note.GuildId == "" {
+			continue
+		}
+
+		targets = append(targets, mentionDisplayTarget{
+			guildID: note.GuildId,
+			content: note.Body,
+			plain:   &note.DisplayBody,
+			html:    &note.DisplayBodyHtml,
+		})
+	}
+
+	h.mentions.apply(ctx, targets)
+}
+
+// applyNoteReferenceDisplayContent derives the display values for referenced
+// Discord message content, which is chat text rather than a document.
+func (h *NoteHandler) applyNoteReferenceDisplayContent(ctx context.Context, refs []*notespb.NoteMessageReference) {
+	targets := make([]mentionDisplayTarget, 0, len(refs))
+	for _, ref := range refs {
+		if ref == nil {
+			continue
+		}
+
+		ref.DisplayContent = ref.Content
+		ref.DisplayContentHtml = ref.Content
+		if ref.GuildId == "" {
+			continue
+		}
+
+		targets = append(targets, mentionDisplayTarget{
+			guildID: ref.GuildId,
+			content: ref.Content,
+			plain:   &ref.DisplayContent,
+			html:    &ref.DisplayContentHtml,
+		})
+	}
+
+	h.mentions.apply(ctx, targets)
+}
+
+// noteToProtoWithDisplay converts a note and resolves its mention display values.
+func (h *NoteHandler) noteToProtoWithDisplay(ctx context.Context, note *entities.Note) *notespb.Note {
+	proto := noteToProto(note)
+	h.applyNoteDisplayBodies(ctx, []*notespb.Note{proto})
+	return proto
 }
 
 // getUserDiscordID extracts Discord ID from context for ACL filtering
@@ -96,7 +158,7 @@ func (h *NoteHandler) CreateNote(ctx context.Context, req *notespb.CreateNoteReq
 		return nil, status.Errorf(codes.Internal, "failed to create note: %v", err)
 	}
 
-	return noteToProto(created), nil
+	return h.noteToProtoWithDisplay(ctx, created), nil
 }
 
 // GetNote retrieves a note by ID
@@ -121,7 +183,7 @@ func (h *NoteHandler) GetNote(ctx context.Context, req *notespb.GetNoteRequest) 
 		return nil, status.Error(codes.PermissionDenied, "you can only view your own notes")
 	}
 
-	return noteToProto(note), nil
+	return h.noteToProtoWithDisplay(ctx, note), nil
 }
 
 // UpdateNote updates an existing note
@@ -169,7 +231,7 @@ func (h *NoteHandler) UpdateNote(ctx context.Context, req *notespb.UpdateNoteReq
 		return nil, status.Errorf(codes.Internal, "failed to update note: %v", err)
 	}
 
-	return noteToProto(updated), nil
+	return h.noteToProtoWithDisplay(ctx, updated), nil
 }
 
 // DeleteNote deletes a note
@@ -244,6 +306,7 @@ func (h *NoteHandler) ListNotes(ctx context.Context, req *notespb.ListNotesReque
 	for i, note := range notes {
 		protoNotes[i] = noteToProto(note)
 	}
+	h.applyNoteDisplayBodies(ctx, protoNotes)
 
 	return &notespb.ListNotesResponse{
 		Notes: protoNotes,
@@ -274,6 +337,7 @@ func (h *NoteHandler) SearchNotes(ctx context.Context, req *notespb.SearchNotesR
 	for i, note := range notes {
 		protoNotes[i] = noteToProto(note)
 	}
+	h.applyNoteDisplayBodies(ctx, protoNotes)
 
 	return &notespb.SearchNotesResponse{
 		Notes: protoNotes,
@@ -353,7 +417,9 @@ func (h *NoteHandler) AddNoteMessageReference(ctx context.Context, req *notespb.
 		return nil, status.Errorf(codes.Internal, "failed to add message reference: %v", err)
 	}
 
-	return noteMessageReferenceToProto(created), nil
+	protoRef := noteMessageReferenceToProto(created)
+	h.applyNoteReferenceDisplayContent(ctx, []*notespb.NoteMessageReference{protoRef})
+	return protoRef, nil
 }
 
 // ListNoteMessageReferences lists all message references for a note
@@ -387,6 +453,7 @@ func (h *NoteHandler) ListNoteMessageReferences(ctx context.Context, req *notesp
 	for i, ref := range refs {
 		protoRefs[i] = noteMessageReferenceToProto(ref)
 	}
+	h.applyNoteReferenceDisplayContent(ctx, protoRefs)
 
 	return &notespb.ListNoteMessageReferencesResponse{
 		References: protoRefs,

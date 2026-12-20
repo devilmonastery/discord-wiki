@@ -60,7 +60,7 @@ Note - Hivemind
   <!-- Note Body -->
   <div class="border-2 border-hive-metal rounded-lg p-6 mb-6 bg-hive-surface">
     <div class="prose prose-invert prose-cyan max-w-none">
-      {{renderMarkdown .Note.Body}}
+      {{renderMarkdown (or .Note.DisplayBodyHtml .Note.Body)}}
     </div>
   </div>
 
@@ -107,8 +107,9 @@ Note - Hivemind
         </div>
         
         <!-- Reference Content -->
-        {{if .Content}}
-        <div class="text-gray-300 text-sm mb-2 whitespace-pre-wrap break-words overflow-wrap-anywhere bg-gray-900 p-3 rounded">{{.Content}}</div>
+        {{$messageContent := or .DisplayContentHtml .DisplayContent .Content}}
+        {{if $messageContent}}
+        <div class="prose prose-invert prose-cyan text-gray-300 text-sm mb-2 max-w-none break-words overflow-wrap-anywhere bg-gray-900 p-3 rounded">{{$messageContent | renderMessage}}</div>
         {{else}}
         <div class="text-gray-500 text-sm mb-2 italic">(no text content)</div>
         {{end}}

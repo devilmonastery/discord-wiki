@@ -118,12 +118,10 @@ func (h *Handler) fetchRecentActivity(ctx context.Context, r *http.Request, w ht
 			slog.Int("count", len(notesResp.Notes)))
 		for _, note := range notesResp.Notes {
 			activity = append(activity, ActivityItem{
-				Type:  "note",
-				ID:    note.Id,
-				Title: note.Title,
-				// Notes have no server-resolved text yet, so the stored body is
-				// flattened as-is.
-				Preview:     previewFrom("", note.Body),
+				Type:        "note",
+				ID:          note.Id,
+				Title:       note.Title,
+				Preview:     previewFrom(note.DisplayBody, note.Body),
 				GuildID:     note.GuildId,
 				GuildName:   note.GuildName,
 				ChannelName: note.ChannelName,
