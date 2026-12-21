@@ -103,7 +103,7 @@
       },
       "producer": "argo.applications",
       "artifact": "argo/applications:environments/home/prod/argocd/application.yaml",
-      "sha256": "474d928e5fcc8a46bf0e51c8d6a77658c352f63bb57c54e03e155555887acafe"
+      "sha256": "d65a3b3e5b450814dea34b77318f674197b3c0ffa9723012e7edc3dd7046da09"
     },
     ".infracode/environments/home/prod/argocd/applications/kustomization.yaml": {
       "scope": {
@@ -287,7 +287,7 @@
       },
       "producer": "infracode",
       "artifact": "infracode/generated-index:.infracode/index/artifacts.jsonl",
-      "sha256": "eef2c9ecb70e2433b167ef9ba37448c0ad2f44e829ed19096d2e2080b16b6a74"
+      "sha256": "ac3f0b24e6307883e9e8290752cb492075c53a81708b21941857b07d32a3b334"
     },
     ".infracode/index/ownership.json": {
       "scope": {
