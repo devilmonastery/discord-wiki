@@ -6,6 +6,9 @@ kind: Application
 metadata:
   name: hivemind
   namespace: argocd
+  annotations:
+    link.argocd.argoproj.io/docs: https://github.com/devilmonastery/hivemind/blob/HEAD/README.md
+    link.argocd.argoproj.io/repository: https://github.com/devilmonastery/hivemind
 spec:
   project: workloads
   source:
