@@ -32,7 +32,7 @@ require (
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/bwmarrin/discordgo v0.29.1-0.20251229161010-9f6aa8159fc6
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
-	github.com/devilmonastery/hivemind/api v0.3.0
+	github.com/devilmonastery/hivemind/api v0.3.1
 	github.com/gorilla/css v1.0.1 // indirect
 	github.com/gorilla/securecookie v1.1.2 // indirect
 	github.com/gosimple/slug v1.15.0
